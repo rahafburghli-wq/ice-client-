@@ -113,6 +113,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.iceclient.launcher'"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libpreloader.so"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_client_core.so"
           unzip -t "$APK"
 
       - name: Upload Ice Client Android APK
@@ -144,7 +145,7 @@ jobs:
       - name: Download built APK
         uses: actions/download-artifact@v4
         with:
-          name: IceClient-Android-1.0.0
+          name: IceClient-Android-Alpha
           path: apk
 
       - name: Launch Ice Client in an ARM64 Android emulator
