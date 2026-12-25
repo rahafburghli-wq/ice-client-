@@ -1,8 +1,10 @@
 # Ice Client feature roadmap
 
-**Platform:** Minecraft Bedrock for Android (ARM64)  
-**★ = planned for the first public test release.**  
-This is a target specification, not a claim that every feature is already implemented. Features are marked complete only after they are built and tested on a device.
+## Clean-room checkpoint (2026-12-25)
+
+The new ice-cleanroom-android branch contains an original Android app shell, navigation, theme studio, and demo-only module catalogue. Liquid Glass is the default theme; Crimson is also included alongside Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald, and Netherite.
+
+The Bedrock runtime, game/session adapter, real in-game modules, and device testing are not implemented yet. This roadmap is a target specification, not a claim that features are complete.
 
 ## Core
 
