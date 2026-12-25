@@ -86,6 +86,25 @@ def main() -> None:
     settings = settings_file.read_text(encoding="utf-8")
     settings = settings.replace('rootProject.name = "mbloader"',
                                 'rootProject.name = "IceClient"')
+
+    # Maven Central returned HTTP 429 for many Android/Kotlin build artifacts
+    # in GitHub Actions. Put Google's documented GCS Maven Central mirror
+    # before Maven Central in both plugin and dependency repository lists.
+    # Keep Maven Central as a fallback and retain JitPack + LeviMC repositories.
+    mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+    settings = settings.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+    settings = settings.replace(
+        "repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)",
+        "repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)"
+    )
+    jitpack_marker = 'maven{url "https://repo.opencollab.dev/maven-releases"}'
+    if jitpack_marker in settings and "https://jitpack.io" not in settings:
+        settings = settings.replace(
+            jitpack_marker,
+            jitpack_marker + '\\n        maven { url "https://jitpack.io" }'
+        )
+    if settings.count(mirror) < 2:
+        raise RuntimeError("Maven Central mirror was not added to both Gradle repository blocks")
     settings_file.write_text(settings, encoding="utf-8")
 
     # Add a first-class LeviMC row in the Modules section.
