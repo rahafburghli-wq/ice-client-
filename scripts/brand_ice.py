@@ -92,7 +92,7 @@ def main() -> None:
     # before Maven Central in both plugin and dependency repository lists.
     # Keep Maven Central as a fallback and retain JitPack + LeviMC repositories.
     mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
-    settings = settings.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+    settings = settings.replace("mavenCentral()", mirror + "\n        mavenCentral()")
     settings = settings.replace(
         "repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)",
         "repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)"
@@ -101,7 +101,7 @@ def main() -> None:
     if jitpack_marker in settings and "https://jitpack.io" not in settings:
         settings = settings.replace(
             jitpack_marker,
-            jitpack_marker + '\\n        maven { url "https://jitpack.io" }'
+            jitpack_marker + '\n        maven { url "https://jitpack.io" }'
         )
     if settings.count(mirror) < 2:
         raise RuntimeError("Maven Central mirror was not added to both Gradle repository blocks")
