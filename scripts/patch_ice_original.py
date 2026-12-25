@@ -109,8 +109,6 @@ def main() -> None:
                     ModManager manager = ModManager.getInstance();
                     manager.setCurrentVersion(selected);
                     manager.refreshMods();
-                    com.iceclient.launcher.game.IceNativeBridge.loadInstalledLibrary(
-                            new File(selected.modsDir, "ice_client_core/libice_client_core.so"));
                 }
             } catch (Exception error) {
                 String reason = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
@@ -181,6 +179,7 @@ def main() -> None:
     kotlin = replace_once(
         kotlin, import_anchor,
         import_anchor + "import com.iceclient.launcher.game.IceClientOverlay\n",
+        + "import com.iceclient.launcher.game.IceNativeBridge\\n",
         "Ice in-game overlay import"
     )
     start_anchor = """    private fun startInbuiltModServices() {
@@ -203,6 +202,7 @@ def main() -> None:
         overlayManager = null
     }"""
     kotlin = replace_once(kotlin, stop_anchor, stop_replacement, "Ice in-game overlay detach")
+    kotlin = replace_once(kotlin, "        ModManager.enableLoadedMods()\n        trace.mark(\"Native mod enable finished\")", "        ModManager.enableLoadedMods()\n        val iceVersionDirectory = intent.getStringExtra(\"MINECRAFT_VERSION_DIR\")\n            ?.takeIf { it.isNotBlank() }\n            ?.replace(Regex(\"[^A-Za-z0-9._-]\"), \"_\")\n            ?: \"default\"\n        val iceCoreCacheLibrary = File(\n            cacheDir,\n            \"native_mods/$iceVersionDirectory/mods/ice_client_core/libice_client_core.so\"\n        )\n        if (IceNativeBridge.loadInstalledLibrary(iceCoreCacheLibrary)) {\n            trace.mark(\"Ice native bridge loaded\", iceCoreCacheLibrary.absolutePath)\n        }\n        trace.mark(\"Native mod enable finished\")", "Ice native bridge cache load")
     minecraft.write_text(kotlin, encoding="utf-8")
 
     activity.write_text(text, encoding="utf-8")
