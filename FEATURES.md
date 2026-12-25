@@ -1,32 +1,85 @@
-# Ice Client Android — feature scope
+# Ice Client Feature List
 
-## Included in the current launcher build
+**★ = first release**
 
-These are launcher/runtime capabilities inherited from the pinned LeviLauncher Android source and rebranded for Ice:
+This is the canonical product roadmap. A listed feature is planned; it must not be described as implemented until it has been built and tested on Android Bedrock.
 
-- Bedrock launcher flow, version/profile management, and per-instance isolation.
-- Microsoft account and official game installation handling.
-- ARM64 native mod loader and mod import/management.
-- Module menu with per-module enable/disable, settings, favorites, and keybinds where supported by each module.
-- Built-in modules: FPS display and unlocker, Zoom, HUD toggle, AutoSprint, camera perspective, Quick Drop, CPS display, Snaplook, Gyroscope, virtual cursor, Pojav controls, More Buttons, and Hotbar Slot.
-- Resource-pack, behavior-pack, world, screenshot, and content management.
-- Crash reporting and log collection.
+## CORE
+- ★ Mod menu with button, search and toggles
+- ★ HUD editor (move, resize, opacity, snap)
+- ★ Config save/load and profiles
+- Themes, accent colour, theme maker with preview
+- Shareable layout codes
+- Separate PvP, survival and recording layouts
+- Settings backup and restore
 
-## Not claimed as implemented
+## HUD
+- ★ FPS, ping, CPS, keystrokes
+- ★ Armour, durability, potion effects
+- ★ Coordinates and direction
+- Clock, battery, memory, speed
+- Server IP, session timer, stopwatch, countdown
+- Item, potion, block and arrow counters
+- Inventory and armour preview, held item info
+- Combo counter, reach display, target HUD
+- Compass bar, biome, day counter, light level
+- TPS estimate, ping graph, frame time graph
+- Custom scoreboard, boss bar, tab list
+- Pack and music display
 
-These need a dedicated Android Bedrock implementation and physical-device testing before being enabled:
+## PVP AND CONTROLS
+- ★ Toggle sprint and sneak
+- ★ Custom crosshair
+- ★ Touch button editor and sensitivity
+- Zoom, quick perspective switch
+- Hit colour, hit particles, hit and kill sounds
+- Haptic feedback
+- Hotbar lock, drop protection
+- Gyro aiming, joystick settings
+- Hitboxes, freelook, snap look, null movement (check server rules)
 
-- Distant Horizons / LOD terrain streaming
-- Litematica or Schematica
-- Java Edition shader loaders
-- Desktop replay capture/editor
-- Proximity voice chat
-- Lua scripting runtime
-- Windows x64 DLL modules
+## VISUALS
+- ★ Low fire, low shield, no hurt cam
+- Fullbright (check server rules)
+- Block outline, chunk borders
+- Time, weather and sky changer
+- View model, hide hand or HUD
+- Motion blur, damage tint, item physics, small totem pop
+- Clear water and lava, custom hotbar
+- Nametag tweaks, swing animations, capes
 
-## Safety defaults
+## PERFORMANCE
+- ★ Particle reducer
+- ★ FPS limiter, render distance presets
+- Fog, cloud, shadow and sky toggles
+- Entity and block-entity culling
+- Auto FPS mode, device benchmark
+- Battery saver, overheating warning
+- Per-server profiles
 
-- Optional and third-party native modules are not auto-enabled.
-- The official Minecraft ownership/Play Store check remains enabled.
-- Only Android ARM64 native libraries are suitable; Windows DLLs and Java mods are not Android Bedrock mods.
-- Built-in module defaults are inherited from upstream; a module being listed does not mean it is active.
+## REPLAY AND MEDIA
+- Screenshots, gallery, screen recording
+- Replay mode with hideable controls
+- Camera paths, slow motion, bookmarks
+- 30-second instant clip, auto clip on kills/wins
+- Trimmer, vertical export
+
+## TRAINING AND STATS
+- Post-match report, personal bests, graphs
+- Playtime and match stats
+- Aim, block-placing and bridging drills
+
+## UTILITY
+- Waypoints, death location
+- Server quick-join, auto reconnect
+- Chat timestamps, history, filter, mention alerts
+- Text macros and command hotkeys (chat only)
+- Auto GG (check server rules)
+- Nick hider, streamer mode
+- Pack and skin switcher
+
+## RELIABILITY
+- Crash log viewer, safe mode
+- Auto-disable crashing modules
+- Update compatibility warnings
+- Server-rule presets
