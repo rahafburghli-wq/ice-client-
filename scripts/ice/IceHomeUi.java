@@ -295,7 +295,7 @@ public final class IceHomeUi {
         content.addView(text("MINECRAFT CONTENT", 10, ACCENT, true));
         content.addView(text("Resource packs  •  Behaviour packs  •  Worlds  •  Skins", 13, TEXT, true));
         addGap(content, 10);
-        content.addView(action("OPEN CONTENT MANAGER", false, v -> bridge.iceOpenContent()));
+        content.addView(text("Ice content browser is being rebuilt as a native Ice screen.", 11, MUTED, false));
         page.addView(content);
         addGap(page, 10);
         page.addView(text("Windows .dll mods are not Android .so mods and cannot be loaded on this device.", 11, MUTED, false));
@@ -318,7 +318,7 @@ public final class IceHomeUi {
         addGap(instance, 10);
         instance.addView(action("SELECT VERSION", false, v -> host.iceSelectVersion()));
         addGap(instance, 8);
-        instance.addView(action("INSTANCE SETTINGS", false, v -> bridge.iceOpenInstanceSettings()));
+        instance.addView(text("Advanced instance options are being rebuilt for Ice.", 11, MUTED, false));
         page.addView(instance);
         addGap(page, 10);
         LinearLayout reliability = card();
@@ -351,7 +351,11 @@ public final class IceHomeUi {
         }
         preview.addView(chips);
         addGap(preview, 12);
-        preview.addView(action("PREVIEW BUTTON", true, v -> { }));
+        TextView sampleAction = text("PRIMARY ACTION  •  LAUNCH", 10, BG, true);
+        sampleAction.setGravity(Gravity.CENTER);
+        sampleAction.setPadding(dp(14), dp(9), dp(14), dp(9));
+        sampleAction.setBackground(round(ACCENT, 12));
+        preview.addView(sampleAction);
         page.addView(preview);
         addGap(page, 14);
 
