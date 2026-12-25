@@ -6,6 +6,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <mutex>
 #include <optional>
@@ -133,12 +134,14 @@ public:
             getSelf().getLogger().error("Failed to register Ice Custom Crosshair module.");
             return false;
         }
+        mModuleRegistered.store(true, std::memory_order_release);
         applyHud();
         getSelf().getLogger().info("Ice Core native module enabled.");
         return true;
     }
 
     bool disable() {
+        mModuleRegistered.store(false, std::memory_order_release);
         std::vector<pl::modmenu::DrawCommand> empty;
         pl::modmenu::submitDrawCommands(kCrosshairModuleId, empty);
         pl::modmenu::submitHudEditorElements(kCrosshairModuleId, {});
@@ -157,22 +160,24 @@ public:
         return true;
     }
 
-    void setCrosshairEnabled(bool enabled) {
+    bool setCrosshairEnabled(bool enabled) {
         {
             std::lock_guard lock(mMutex);
-            if (!mConfigFile) return;
+            if (!mConfigFile) return false;
             mConfigFile->value().crosshairEnabled = enabled;
             normalize(mConfigFile->value());
             mConfigFile->save();
         }
+        if (!mModuleRegistered.load(std::memory_order_acquire)) return false;
         pl::modmenu::setModuleEnabled(kCrosshairModuleId, enabled);
         applyHud();
+        return true;
     }
 
-    void setCrosshairSettings(int size, int opacity, float x, float y, bool snap) {
+    bool setCrosshairSettings(int size, int opacity, float x, float y, bool snap) {
         {
             std::lock_guard lock(mMutex);
-            if (!mConfigFile) return;
+            if (!mConfigFile) return false;
             auto &config = mConfigFile->value();
             config.crosshairSize = size;
             config.crosshairOpacity = opacity;
@@ -182,11 +187,14 @@ public:
             normalize(config);
             mConfigFile->save();
         }
+        if (!mModuleRegistered.load(std::memory_order_acquire)) return false;
         applyHud();
+        return true;
     }
 
 private:
     ll::mod::NativeMod &mSelf;
+    std::atomic_bool mModuleRegistered{false};
     std::mutex mMutex;
     std::optional<pl::config::ConfigFile<Config>> mConfigFile;
 
@@ -315,8 +323,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_iceclient_launcher_game_IceNativeBridge_nativeSetCrosshairEnabled(
         JNIEnv *, jclass, jboolean enabled) {
     if (auto *mod = icecore::gInstance.load(std::memory_order_acquire)) {
-        mod->setCrosshairEnabled(enabled == JNI_TRUE);
-        return JNI_TRUE;
+        return mod->setCrosshairEnabled(enabled == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
     }
     return JNI_FALSE;
 }
@@ -325,8 +332,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_iceclient_launcher_game_IceNativeBridge_nativeSetCrosshairSettings(
         JNIEnv *, jclass, jint size, jint opacity, jfloat x, jfloat y, jboolean snap) {
     if (auto *mod = icecore::gInstance.load(std::memory_order_acquire)) {
-        mod->setCrosshairSettings(size, opacity, x, y, snap == JNI_TRUE);
-        return JNI_TRUE;
+        return mod->setCrosshairSettings(size, opacity, x, y, snap == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
     }
     return JNI_FALSE;
 }
