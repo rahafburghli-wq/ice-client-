@@ -656,6 +656,7 @@ public final class LeviMcActivity extends AppCompatActivity {
     private static final String CATALOG_URL = "https://levimc.org/mods/";
     private WebView webView;
     private TextView status;
+    private String loadedCatalogVersion = "";
     private long activeDownloadId = -1L;
     private boolean receiverRegistered;
     private final ActivityResultLauncher<String[]> packagePicker =
@@ -675,7 +676,8 @@ public final class LeviMcActivity extends AppCompatActivity {
         buildScreen();
         registerDownloadReceiver();
         updateVersionStatus();
-        webView.loadUrl(CATALOG_URL);
+        loadedCatalogVersion = selectedVersion() == null ? "" : selectedVersion().versionCode;
+        webView.loadUrl(buildCatalogUrl());
     }
 
     private void buildScreen() {
@@ -736,11 +738,33 @@ public final class LeviMcActivity extends AppCompatActivity {
         GameVersion version = selectedVersion();
         String versionText = version == null ? "No Minecraft instance selected"
                 : "Minecraft " + version.versionCode;
-        status.setText(versionText + "  ·  Android ARM64\nOnly Android ARM64 .levipack / .so mods can run here. Windows .dll / LeviLamina mods are not Android mods. If LeviMC shows no compatible build, that mod is not published for this game version.");
+        status.setText(versionText + "  ·  Android ARM64\nShowing client-side catalogue results for the selected game version. In LeviMC's Platform filter, select android-arm64. Import the downloaded .levipack / .mcmod here; Windows .dll / LeviLamina mods cannot run on Android.");
     }
 
     private GameVersion selectedVersion() {
         return VersionManager.get(this).getSelectedVersion();
+    }
+
+    private String buildCatalogUrl() {
+        android.net.Uri.Builder builder = android.net.Uri.parse(CATALOG_URL).buildUpon()
+                .appendQueryParameter("env", "client");
+        GameVersion version = selectedVersion();
+        if (version != null && version.versionCode != null
+                && version.versionCode.matches("[0-9A-Za-z._+\\-]{1,64}")) {
+            builder.appendQueryParameter("gv", version.versionCode);
+        }
+        return builder.build().toString();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        GameVersion version = selectedVersion();
+        String current = version == null || version.versionCode == null ? "" : version.versionCode;
+        if (webView != null && !current.equals(loadedCatalogVersion)) {
+            loadedCatalogVersion = current;
+            webView.loadUrl(buildCatalogUrl());
+        }
+        updateVersionStatus();
     }
 
     private void startDownload(String url, String userAgent, String contentDisposition, String mimeType) {
