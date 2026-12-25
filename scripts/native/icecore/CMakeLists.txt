@@ -15,6 +15,7 @@ target_link_libraries(ice_client_core PRIVATE
     fmt::fmt
     nlohmann_json::nlohmann_json
     Boost::pfr
-    magic_enum::magic_enum)
+    magic_enum::magic_enum
+    log)
 target_compile_options(ice_client_core PRIVATE
     $<$<COMPILE_LANG_AND_ID:CXX,Clang,GNU>:-Wall -Wextra -Wpedantic -fvisibility=hidden -fvisibility-inlines-hidden>)
