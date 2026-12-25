@@ -3,7 +3,7 @@ name: Build Ice Client Android
 on:
   push:
     branches:
-      - ice-launcher-rebuild
+      - ice-original-android
   workflow_dispatch:
 
 permissions:
@@ -18,10 +18,10 @@ jobs:
       - name: Checkout Ice Client build scripts
         uses: actions/checkout@v4
         with:
-          ref: ice-launcher-rebuild
+          ref: ice-original-android
           path: ice-client
 
-      - name: Checkout pinned LeviLauncher Android source
+      - name: Checkout pinned open-source Android Bedrock runtime foundation
         uses: actions/checkout@v4
         with:
           repository: LiteLDev/LeviLauncher-Android
@@ -30,7 +30,7 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
-      - name: Verify upstream pin
+      - name: Verify runtime foundation pin
         working-directory: upstream
         run: |
           test "$(git rev-parse HEAD)" = "50d3eb447d63e9665eb04de89e894fd39049664f"
@@ -63,10 +63,10 @@ jobs:
           actions-cache-folder: ".xmake-cache"
           actions-cache-key: "ice-android-arm64"
 
-      - name: Apply Ice branding and build configuration
+      - name: Install Ice-owned app surface and build configuration
         run: |
           python3 ice-client/scripts/brand_ice.py upstream
-          python3 ice-client/scripts/patch_ice_modules.py upstream
+          python3 ice-client/scripts/patch_ice_original.py upstream
           mkdir -p upstream/app
           cat > upstream/app/google-services.json <<'JSON'
           {
@@ -114,7 +114,7 @@ jobs:
       - name: Upload Ice Client Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: IceClient-Android-1.0.0
+          name: IceClient-Android-Alpha
           path: upstream/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -132,7 +132,7 @@ jobs:
           retention-days: 14
 
   android-launch-smoke-test:
-    name: ARM64 Android launcher startup smoke test
+    name: Android launcher startup smoke test (ARM64 emulator)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -150,7 +150,7 @@ jobs:
         with:
           api-level: 35
           target: google_apis
-          arch: x86_64
+          arch: arm64-v8a
           profile: pixel_5
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           disable-animations: true
