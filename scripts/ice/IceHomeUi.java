@@ -45,7 +45,7 @@ public final class IceHomeUi {
         root = new LinearLayout(host);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(18), dp(16), dp(18), dp(10));
+        root.setPadding(dp(10), dp(6), dp(10), dp(6));
 
         root.addView(header(), new LinearLayout.LayoutParams(-1, -2));
 
@@ -53,18 +53,18 @@ public final class IceHomeUi {
         scroll.setFillViewport(true);
         page = new LinearLayout(host);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(0, dp(18), 0, dp(18));
+        page.setPadding(0, dp(6), 0, dp(6));
         scroll.addView(page, new ScrollView.LayoutParams(-1, -2));
         LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(-1, 0, 1f);
-        scrollLp.topMargin = dp(8);
+        scrollLp.topMargin = dp(3);
         root.addView(scroll, scrollLp);
 
         nav = new LinearLayout(host);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setGravity(Gravity.CENTER);
         nav.setBackground(round(PANEL, 22));
-        nav.setPadding(dp(4), dp(5), dp(4), dp(5));
-        root.addView(nav, new LinearLayout.LayoutParams(-1, dp(58)));
+        nav.setPadding(dp(2), dp(3), dp(2), dp(3));
+        root.addView(nav, new LinearLayout.LayoutParams(-1, dp(40)));
 
         renderPage();
         renderNav();
@@ -85,17 +85,17 @@ public final class IceHomeUi {
         LinearLayout brand = new LinearLayout(host);
         brand.setOrientation(LinearLayout.VERTICAL);
 
-        titleLabel = text("ICE", 25, TEXT, true);
+        titleLabel = text("ICE", 20, TEXT, true);
         titleLabel.setLetterSpacing(0.16f);
-        subLabel = text("ANDROID BEDROCK CLIENT", 10, MUTED, true);
+        subLabel = text("ANDROID BEDROCK CLIENT", 8, MUTED, true);
         subLabel.setLetterSpacing(0.18f);
         brand.addView(titleLabel);
         brand.addView(subLabel);
         wrap.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        statusLabel = text(themeName.toUpperCase(java.util.Locale.ROOT), 10, ACCENT, true);
+        statusLabel = text(themeName.toUpperCase(java.util.Locale.ROOT), 8, ACCENT, true);
         statusLabel.setGravity(Gravity.CENTER);
-        statusLabel.setPadding(dp(12), dp(8), dp(12), dp(8));
+        statusLabel.setPadding(dp(9), dp(5), dp(9), dp(5));
         statusLabel.setBackground(round(PANEL_ALT, 30));
         wrap.addView(statusLabel, new LinearLayout.LayoutParams(-2, -2));
         return wrap;
@@ -105,9 +105,9 @@ public final class IceHomeUi {
         nav.removeAllViews();
         String[] pages = {"HOME", "MODS", "HUD", "PACKS", "THEME", "SETTINGS"};
         for (String key : pages) {
-            TextView item = text(key, 10, key.equals(activePage) ? BG : MUTED, true);
+            TextView item = text(key.equals("SETTINGS") ? "SET" : key, 8, key.equals(activePage) ? BG : MUTED, true);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(dp(7), 0, dp(7), 0);
+            item.setPadding(dp(2), 0, dp(2), 0);
             item.setBackground(key.equals(activePage) ? round(ACCENT, 14) : round(Color.TRANSPARENT, 14));
             item.setOnClickListener(v -> {
                 activePage = key;
@@ -133,10 +133,10 @@ public final class IceHomeUi {
     private void showHome() {
         page.addView(text("YOUR BEDROCK. YOUR RULES.", 11, ACCENT, true));
         addGap(page, 7);
-        page.addView(text("A client built around you.", 27, TEXT, true));
+        page.addView(text("Your game. Your style.", 22, TEXT, true));
         addGap(page, 7);
-        page.addView(text("A fresh Android-first client experience with custom controls, HUD tools, visual options and native mod support.", 14, MUTED, false));
-        addGap(page, 18);
+        page.addView(text("An Android-first Bedrock client with custom controls, HUD tools, visuals and native mod support.", 12, MUTED, false));
+        addGap(page, 10);
 
         LinearLayout hero = card();
         hero.addView(text("READY WHEN YOU ARE", 10, ACCENT, true));
@@ -472,8 +472,11 @@ public final class IceHomeUi {
     private LinearLayout card() {
         LinearLayout card = new LinearLayout(host);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(15), dp(16), dp(15));
-        card.setBackground(round(PANEL, 20));
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+        GradientDrawable cardSurface = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{PANEL_ALT, PANEL});
+        cardSurface.setCornerRadius(dp(16));
+        cardSurface.setStroke(dp(1), Color.argb(42, 255, 255, 255));
+        card.setBackground(cardSurface);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(2);
         card.setLayoutParams(lp);
@@ -483,14 +486,14 @@ public final class IceHomeUi {
     private Button action(String label, boolean primary, View.OnClickListener listener) {
         Button b = new Button(host);
         b.setText(label);
-        b.setTextSize(12);
+        b.setTextSize(11);
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         b.setAllCaps(false);
         b.setTextColor(primary ? BG : TEXT);
-        b.setPadding(dp(12), dp(8), dp(12), dp(8));
+        b.setPadding(dp(10), dp(5), dp(10), dp(5));
         b.setBackground(round(primary ? ACCENT : PANEL_ALT, 14));
         b.setOnClickListener(listener);
-        b.setMinHeight(dp(46));
+        b.setMinHeight(dp(38));
         b.setStateListAnimator(null);
         return b;
     }
