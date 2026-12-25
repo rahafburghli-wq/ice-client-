@@ -506,6 +506,10 @@ public final class IceClientOverlay {
         return Math.round(value * activity.getResources().getDisplayMetrics().density);
     }
 
+    private float dp(float value) {
+        return value * activity.getResources().getDisplayMetrics().density;
+    }
+
     private void showToast(String message) {
         if (activity != null && !activity.isFinishing()) {
             android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_SHORT).show();
