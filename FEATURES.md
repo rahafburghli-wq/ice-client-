@@ -98,9 +98,10 @@ This is a target specification, not a claim that every feature is already implem
 - Import Android ARM64 .levipack, .mcmod, .zip, and .so native mods into the selected Minecraft instance.
 - Validate each archive before installation and reject path traversal or missing native entries.
 - Show installed native mods and load enabled mods through the Android Preloader at game start.
-- Provide a LeviMC section, with downloads and compatibility checks for the selected Minecraft version and Android ARM64.
-- Keep Windows .dll / LeviLamina builds out of Android downloads; they are not Android native mods.
-- Later: add the lip-compatible package manager for complete LeviMC package dependencies and modpacks (lip.toml).
+- Provide a LeviMC section with client-side catalogue results for the selected Minecraft version.
+- Verify that a downloaded native package declares a client build for android-arm64; reject non-ARM64 ELF entries at import.
+- Keep Windows .dll / LeviLamina builds out of Android installs; they are not Android native mods.
+- Later: add the full lip-compatible package manager so Ice can inspect lip.toml, resolve dependencies, select Android ARM64 variants, and install complete modpacks.
 
 ## Release and testing rules
 
