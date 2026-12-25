@@ -9,6 +9,8 @@ SOURCES = {
     Path("scripts/ice/IceHomeUi.java"): Path("app/src/main/java/com/iceclient/launcher/ui/IceHomeUi.java"),
     Path("scripts/ice/IceLevipackImporter.java"): Path("app/src/main/java/com/iceclient/launcher/mods/IceLevipackImporter.java"),
     Path("scripts/ice/IceClientOverlay.java"): Path("app/src/main/java/com/iceclient/launcher/game/IceClientOverlay.java"),
+    Path("scripts/ice/IceNativeBridge.java"): Path("app/src/main/java/com/iceclient/launcher/game/IceNativeBridge.java"),
+    Path("scripts/ice/IceCoreModInstaller.java"): Path("app/src/main/java/com/iceclient/launcher/mods/IceCoreModInstaller.java"),
 }
 
 def replace_once(text: str, old: str, new: str, label: str) -> str:
@@ -30,6 +32,27 @@ def main() -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
 
+
+    native_source = repo_root / "scripts/native/icecore"
+    native_target = root / "app/src/main/cpp/icecore"
+    native_target.mkdir(parents=True, exist_ok=True)
+    for filename in ("CMakeLists.txt", "IceCoreMod.cpp"):
+        source = native_source / filename
+        if not source.is_file():
+            raise RuntimeError(f"Missing Ice native source file: {source}")
+        shutil.copyfile(source, native_target / filename)
+
+    cpp_root = root / "app/src/main/cpp/CMakeLists.txt"
+    if not cpp_root.is_file():
+        raise RuntimeError(f"Missing app CMake root: {cpp_root}")
+    cmake = cpp_root.read_text(encoding="utf-8")
+    cmake = replace_once(
+        cmake, "add_subdirectory(preloader)\n",
+        "add_subdirectory(preloader)\nadd_subdirectory(icecore)\n",
+        "Ice native core CMake target"
+    )
+    cpp_root.write_text(cmake, encoding="utf-8")
+
     activity = root / MAIN
     if not activity.is_file():
         raise RuntimeError(f"Missing Android MainActivity: {activity}")
@@ -41,6 +64,7 @@ def main() -> None:
         + "import com.iceclient.launcher.ui.IceHomeUi;\n"
         + "import com.iceclient.launcher.mods.IceLevipackImporter;\n"
         + "import org.levimc.launcher.core.mods.ModManager;\n"
+        + "import com.iceclient.launcher.mods.IceCoreModInstaller;\n"
     )
     text = replace_once(text, import_anchor, imports, "Ice-owned Android feature imports")
 
@@ -76,7 +100,22 @@ def main() -> None:
     )
 
     wrappers = """    // Ice-owned UI actions. The Bedrock session itself remains behind this narrow adapter.
-    public void iceLaunchGame() { launchGame(); }
+    public void iceLaunchGame() {
+        GameVersion selected = versionManager == null ? null : versionManager.getSelectedVersion();
+        if (selected != null && selected.modsDir != null) {
+            try {
+                if (IceCoreModInstaller.install(this, selected.modsDir)) {
+                    ModManager manager = ModManager.getInstance();
+                    manager.setCurrentVersion(selected);
+                    manager.refreshMods();
+                }
+            } catch (Exception error) {
+                String reason = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+                Toast.makeText(this, "Ice Core could not be installed: " + reason, Toast.LENGTH_LONG).show();
+            }
+        }
+        launchGame();
+    }
     public void iceOpenMods() { openModsFullscreen(); }
     public void iceOpenContent() { openContentManagement(); }
     public void iceSelectVersion() { showVersionSelectDialog(); }
