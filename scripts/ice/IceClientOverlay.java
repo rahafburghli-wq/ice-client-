@@ -82,8 +82,8 @@ public final class IceClientOverlay {
         overlayRoot.setClipToPadding(false);
 
         crosshair = new CrosshairView(activity);
-        crosshair.setVisibility(prefs.getBoolean("crosshair_enabled", false) ? View.VISIBLE : View.GONE);
         overlayRoot.addView(crosshair, new FrameLayout.LayoutParams(-1, -1));
+        syncNativeCrosshair();
 
         menuButton = new TextView(activity);
         menuButton.setText("ICE");
@@ -285,8 +285,26 @@ public final class IceClientOverlay {
     private void setCrosshairEnabled(boolean enabled) {
         prefs.edit().putBoolean("crosshair_enabled", enabled)
                 .putBoolean("module_custom_crosshair", enabled).apply();
-        crosshair.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        boolean nativeHandled = IceNativeBridge.setCrosshairEnabled(enabled);
+        if (nativeHandled) syncNativeCrosshairSettings();
+        crosshair.setVisibility(enabled && (!nativeHandled || editingHud) ? View.VISIBLE : View.GONE);
         crosshair.invalidate();
+    }
+
+    private boolean syncNativeCrosshairSettings() {
+        return IceNativeBridge.setCrosshairSettings(
+                prefs.getInt("crosshair_size", 18),
+                prefs.getInt("crosshair_opacity", 95),
+                prefs.getFloat("crosshair_x", 0.5f),
+                prefs.getFloat("crosshair_y", 0.5f),
+                prefs.getBoolean("crosshair_snap", true));
+    }
+
+    private void syncNativeCrosshair() {
+        syncNativeCrosshairSettings();
+        boolean enabled = prefs.getBoolean("crosshair_enabled", false);
+        boolean nativeHandled = IceNativeBridge.setCrosshairEnabled(enabled);
+        crosshair.setVisibility(enabled && !nativeHandled ? View.VISIBLE : View.GONE);
     }
 
     private void showHudEditor() {
@@ -323,6 +341,7 @@ public final class IceClientOverlay {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 int value = progress + 8;
                 prefs.edit().putInt("crosshair_size", value).apply();
+                syncNativeCrosshairSettings();
                 crosshair.invalidate();
                 ((TextView) panel.getChildAt(2)).setText("SIZE  " + value + " dp");
             }
@@ -333,6 +352,7 @@ public final class IceClientOverlay {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 int value = progress + 5;
                 prefs.edit().putInt("crosshair_opacity", value).apply();
+                syncNativeCrosshairSettings();
                 crosshair.invalidate();
                 ((TextView) panel.getChildAt(4)).setText("OPACITY  " + value + "%");
             }
@@ -345,6 +365,7 @@ public final class IceClientOverlay {
                 prefs.edit().putFloat("crosshair_x", 0.5f).putFloat("crosshair_y", 0.5f).apply();
                 crosshair.invalidate();
             }
+            syncNativeCrosshairSettings();
         });
 
         TextView position = smallAction("POSITION ON SCREEN");
@@ -363,17 +384,27 @@ public final class IceClientOverlay {
 
     private void setHudEditing(boolean enabled) {
         editingHud = enabled;
+        if (enabled) {
+            IceNativeBridge.setCrosshairEnabled(false);
+            crosshair.setVisibility(prefs.getBoolean("crosshair_enabled", false) ? View.VISIBLE : View.GONE);
+        }
         crosshair.setEditing(enabled);
         editDoneButton.setVisibility(enabled ? View.VISIBLE : View.GONE);
     }
 
     private void stopHudEditing() {
-        setHudEditing(false);
         boolean snap = prefs.getBoolean("crosshair_snap", true);
         if (snap) {
             prefs.edit().putFloat("crosshair_x", 0.5f).putFloat("crosshair_y", 0.5f).apply();
             crosshair.invalidate();
         }
+        syncNativeCrosshairSettings();
+        editingHud = false;
+        crosshair.setEditing(false);
+        boolean enabled = prefs.getBoolean("crosshair_enabled", false);
+        boolean nativeHandled = IceNativeBridge.setCrosshairEnabled(enabled);
+        crosshair.setVisibility(enabled && !nativeHandled ? View.VISIBLE : View.GONE);
+        editDoneButton.setVisibility(View.GONE);
     }
 
     private void showProfiles() {
@@ -445,7 +476,10 @@ public final class IceClientOverlay {
             edit.putFloat("crosshair_y", (float) values.optDouble("crosshair_y", 0.5));
             edit.putBoolean("crosshair_snap", values.optBoolean("crosshair_snap", true));
             edit.apply();
-            crosshair.setVisibility(values.optBoolean("crosshair_enabled", false) ? View.VISIBLE : View.GONE);
+            syncNativeCrosshairSettings();
+            boolean enabled = values.optBoolean("crosshair_enabled", false);
+            boolean nativeHandled = IceNativeBridge.setCrosshairEnabled(enabled);
+            crosshair.setVisibility(enabled && !nativeHandled ? View.VISIBLE : View.GONE);
             crosshair.invalidate();
         } catch (Exception e) {
             showToast("That profile could not be loaded.");
@@ -610,6 +644,7 @@ public final class IceClientOverlay {
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     moving = false;
+                    syncNativeCrosshairSettings();
                     performClick();
                     return true;
                 default:
