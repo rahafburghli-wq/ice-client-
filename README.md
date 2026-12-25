@@ -1,46 +1,48 @@
 # Ice Client — Android-first Bedrock client
 
-Ice Client is being built as an original, Android-first Minecraft Bedrock client. Its own interface, in-game module menu, HUD editor, settings, profiles, and feature implementations are the product—not a re-skinned copy of another client's menus.
+Ice Client is an original Android-first Bedrock client project. Its visual interface, theme system, module menu, HUD tools and settings are authored for Ice. The project is being rebuilt so the Ice interface and launcher application are not dependent on LeviLauncher screens.
 
-## Product direction
+## Current rebuild branch
 
-- Ice-authored Home, Mods, HUD, Packs, and Settings surfaces.
-- An Ice-owned module registry with searchable categories, module settings, persistence, and profiles.
-- A configurable HUD system with editable overlays and saved layouts.
-- Native Android Bedrock modules, written for ARM64 and tested against specific Minecraft versions.
-- Import support for third-party Android .levipack packages, alongside Minecraft resource packs, addons, worlds, and skins.
-- Android first. A Windows build is a later decision based on community requests.
+The active redesign branch is `ice-standalone-android`.
 
-## Important development transparency
+- The old launcher layout is no longer retained invisibly underneath the Ice screen. Ice sets its own root as the Activity content view.
+- `IceHomeUi` is decoupled from LeviLauncher's `MainActivity` and `Mod` UI/model classes through the Ice-owned `IceLauncherHost` interface and `IceModInfo` model.
+- The Theme Studio includes seven saved palettes: Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald and Netherite. Theme preview works without starting Minecraft.
+- The .levipack importer and first native in-game crosshair module remain part of the project.
 
-The current engineering branch is a transition build, not the finished independent Ice launcher. The Minecraft account/session and low-level game-start path still use the pinned, Apache-2.0 open-source Android Bedrock runtime foundation from LiteLDev/LeviLauncher-Android. Ice is replacing the visible launcher surface and building its own feature layer around a narrow game-session adapter. The inherited Mods/instance/content screens are temporary integration bridges and are scheduled to be replaced by Ice-owned screens.
+## Honest architecture status
 
-No proprietary Flarial, Atlas, or Blueberry source code or assets are included. Those clients are references for product quality, not code dependencies.
+This is **not yet a fully standalone launcher**. The current Activity still inherits from the pinned open-source LeviLauncher Android foundation, and the existing game/session, version-management and some content-management services are still bridged through it. The visible Ice UI no longer overlays or hides the original launcher screen, but the inherited launcher Activity/runtime has not yet been replaced.
+
+The next architectural milestone is an Ice-owned launcher Activity and a narrow, documented Bedrock session adapter. That work must preserve attribution and upstream licensing where code is retained. Do not describe the current branch as fully independent until the Activity, startup flow and launcher services have actually been replaced and tested.
+
+## Themes
+
+Theme presets are persistent and update the launcher immediately:
+
+- **Poly Frost** — violet frost and graphite
+- **Ice** — arctic cyan and midnight blue
+- **Glacier** — glacial teal
+- **Ruby** — crimson and rose
+- **Sapphire** — royal blue
+- **Emerald** — forest green
+- **Netherite** — forged charcoal and warm metal
+
+The current Theme Studio is a preset selector and live UI preview, not a user-defined theme editor yet.
+
+## Minecraft access and compatibility
+
+Ice does not bundle Minecraft, remove purchase or licence checks, or modify Minecraft to bypass them. It is intended to work with a legitimately installed Bedrock copy. The current project does not add support for cracked or modified Minecraft APKs.
 
 ## .levipack support
 
-Ice includes a dedicated Android .levipack import path. It stages the selected archive, validates that it has one preload-native manifest, checks the declared Minecraft version range, rejects unsafe archive paths, verifies that the manifest entry is a 64-bit little-endian ARM64 ELF shared library, and installs only after validation succeeds.
+Ice includes a dedicated Android .levipack import path. It validates the archive structure, manifest, declared Minecraft version range and Android ARM64 ELF library before installing into the selected instance. A .levipack is a native Android mod package, not a Minecraft resource pack. Windows .dll mods are not loadable on Android.
 
-A .levipack is a native Android mod package, not a Minecraft resource pack. Windows .dll mods are not loadable on Android. See ICE_LEVIPACK_SUPPORT.md.
+## Feature roadmap and build status
 
-## First-release feature commitments
+The complete roadmap is in [FEATURES.md](FEATURES.md). A ★ is a first-release requirement, not a claim that the feature is already complete. The GitHub Actions workflow builds an ARM64 debug APK, runs unit tests, validates APK identity and required native libraries, and performs an ARM64 emulator startup smoke test. That does not replace testing on a physical Android device or in an actual Minecraft world.
 
-The complete feature roadmap is in FEATURES.md. A ★ is a first-release requirement, not a claim that the feature is already done. Each feature must be connected to the real Bedrock runtime and tested in-game before its status is changed to verified.
+## Licensing and attribution
 
-## Build
-
-The ice-original-android branch builds an ARM64 debug APK with GitHub Actions. CI validates the package identity and required ARM64 native runtime. The emulator launch check uses an ARM64 system image; it does not replace testing on a physical Android device or an actual Minecraft world.
-
-## Current development scope
-
-The current source milestone includes Ice-authored Home, Mods, HUD, Packs, and Settings screens; an installed .levipack manager; a defensive Android .levipack importer; an in-game ICE button and searchable module menu; and an Ice native Preloader Core containing the first Custom Crosshair module. Its crosshair settings can be edited and saved into PvP, Survival, and Recording profiles. A Java fallback remains available when the native module cannot yet be reached.
-
-This is still a development build. The wider HUD data readers, sprint/sneak, touch editor, low-fire/low-shield/no-hurt-camera, particle reducer, FPS limiter and render-distance presets are not complete. See FEATURES.md for the exact implementation status; do not treat a visible placeholder switch as a working feature.
-
-## Requirements and licensing
-
-- Android 9 or newer, ARM64-v8a.
-- A legitimate Minecraft Bedrock installation. Ice does not bundle Minecraft or bypass purchase or account checks.
-- Native mods must be built for Android ARM64 and the selected game version.
-
-The runtime foundation retains its original Apache-2.0 license and notices. See NOTICE.md and LICENSE. Minecraft is owned by Mojang/Microsoft. Ice Client is an independent community project and is not affiliated with Mojang, Microsoft, LeviMC, Flarial, Atlas, or Blueberry.
+The retained runtime foundation keeps its upstream Apache-2.0 licence and notices. Ice does not include proprietary Flarial, Atlas, Blueberry or other client source. Minecraft is owned by Mojang/Microsoft. Ice Client is an independent community project and is not affiliated with Mojang, Microsoft, LeviMC, LeviLauncher, Flarial, Atlas or Blueberry.
