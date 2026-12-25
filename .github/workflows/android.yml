@@ -27,7 +27,7 @@ jobs:
           repository: LiteLDev/LeviLauncher-Android
           ref: 50d3eb447d63e9665eb04de89e894fd39049664f
           path: upstream
-          fetch-depth: 0
+          fetch-depth: 1
           submodules: recursive
 
       - name: Verify upstream pin
