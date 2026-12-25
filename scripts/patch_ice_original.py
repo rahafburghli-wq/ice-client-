@@ -130,7 +130,7 @@ def main() -> None:
     )
     text = replace_once(
         text, "            showPostEulaFlow();\n            return;",
-        "            initializeLauncher();\\n            return;",
+        "            initializeLauncher();\n            return;",
         "initialize game services without inherited changelog flow"
     )
     text = replace_once(
