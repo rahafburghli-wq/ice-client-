@@ -4,6 +4,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
+import android.app.Activity;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -15,8 +16,8 @@ import android.widget.TextView;
 
 import java.util.List;
 
-import org.levimc.launcher.ui.activities.MainActivity;
-import org.levimc.launcher.core.mods.Mod;
+import com.iceclient.launcher.ui.IceLauncherHost;
+import com.iceclient.launcher.ui.IceModInfo;
 
 /**
  * Ice-owned launcher surface.
@@ -30,14 +31,16 @@ public final class IceHomeUi {
     private String themeName = "Ice";
     private TextView titleLabel, subLabel, statusLabel;
 
-    private final MainActivity host;
+    private final Activity host;
+    private final IceLauncherHost bridge;
     private final LinearLayout root;
     private final LinearLayout page;
     private final LinearLayout nav;
     private String activePage = "HOME";
 
-    private IceHomeUi(MainActivity host) {
+    private IceHomeUi(Activity host, IceLauncherHost bridge) {
         this.host = host;
+        this.bridge = bridge;
         loadTheme();
         root = new LinearLayout(host);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -67,10 +70,10 @@ public final class IceHomeUi {
         renderNav();
     }
 
-    public static void install(MainActivity host, View ignoredLegacyRoot) {
+    public static void install(Activity host, IceLauncherHost bridge, View ignoredLegacyRoot) {
         // Ice owns the actual content view. The upstream launcher layout is not
         // retained behind a transparent overlay or left in the view hierarchy.
-        IceHomeUi ui = new IceHomeUi(host);
+        IceHomeUi ui = new IceHomeUi(host, bridge);
         host.setContentView(ui.root);
     }
 
@@ -141,9 +144,9 @@ public final class IceHomeUi {
         hero.addView(text("Minecraft Bedrock", 20, TEXT, true));
         hero.addView(text("Select your installed game instance and start a session.", 12, MUTED, false));
         addGap(hero, 14);
-        hero.addView(action("LAUNCH MINECRAFT", true, v -> host.iceLaunchGame()));
+        hero.addView(action("LAUNCH MINECRAFT", true, v -> bridge.iceLaunchGame()));
         addGap(hero, 8);
-        hero.addView(action("SELECT GAME VERSION", false, v -> host.iceSelectVersion()));
+        hero.addView(action("SELECT GAME VERSION", false, v -> bridge.iceSelectVersion()));
         page.addView(hero);
         addGap(page, 12);
 
@@ -154,7 +157,7 @@ public final class IceHomeUi {
         addGap(tools, 8);
         tools.addView(action("OPEN THEME STUDIO", false, v -> navigate("THEME")));
         addGap(tools, 8);
-        tools.addView(action("IMPORT A .LEVIPACK", false, v -> host.iceImportLevipack()));
+        tools.addView(action("IMPORT A .LEVIPACK", false, v -> bridge.iceImportLevipack()));
         page.addView(tools);
         addGap(page, 12);
         page.addView(text("ICE IS UNDER ACTIVE DEVELOPMENT", 10, MUTED, true));
@@ -209,20 +212,20 @@ public final class IceHomeUi {
 
     private void renderInstalledMods(LinearLayout target, String query) {
         target.removeAllViews();
-        List<Mod> installed;
+        List<IceModInfo> installed;
         try {
-            installed = host.iceGetInstalledMods();
+            installed = bridge.iceGetInstalledMods();
         } catch (RuntimeException error) {
             installed = new java.util.ArrayList<>();
         }
         String q = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
         int shown = 0;
-        for (Mod mod : installed) {
-            String name = mod.getDisplayName() == null ? mod.getId() : mod.getDisplayName();
-            String detail = ((mod.getAuthor() == null || mod.getAuthor().isEmpty()) ? "Unknown author" : mod.getAuthor())
-                    + "  •  " + (mod.getVersion() == null ? "?" : mod.getVersion());
+        for (IceModInfo mod : installed) {
+            String name = mod.displayName;
+            String detail = (mod.author.isEmpty() ? "Unknown author" : mod.author)
+                    + "  •  " + mod.version;
             if (!name.toLowerCase(java.util.Locale.ROOT).contains(q)
-                    && !mod.getId().toLowerCase(java.util.Locale.ROOT).contains(q)
+                    && !mod.id.toLowerCase(java.util.Locale.ROOT).contains(q)
                     && !detail.toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
 
             LinearLayout row = new LinearLayout(host);
@@ -237,13 +240,13 @@ public final class IceHomeUi {
             labels.setOrientation(LinearLayout.VERTICAL);
             labels.addView(text(name, 13, TEXT, true));
             labels.addView(text(detail, 10, MUTED, false));
-            labels.addView(text(mod.getEntryPath(), 9, MUTED, false));
+            labels.addView(text(mod.entryPath, 9, MUTED, false));
             row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
 
             Switch enabled = new Switch(host);
-            enabled.setChecked(mod.isEnabled());
+            enabled.setChecked(mod.enabled);
             enabled.setOnCheckedChangeListener((button, value) ->
-                    host.iceSetModEnabled(mod.getId(), value));
+                    bridge.iceSetModEnabled(mod.id, value));
             row.addView(enabled);
             shown++;
         }
@@ -292,7 +295,7 @@ public final class IceHomeUi {
         content.addView(text("MINECRAFT CONTENT", 10, ACCENT, true));
         content.addView(text("Resource packs  •  Behaviour packs  •  Worlds  •  Skins", 13, TEXT, true));
         addGap(content, 10);
-        content.addView(action("OPEN CONTENT MANAGER", false, v -> host.iceOpenContent()));
+        content.addView(action("OPEN CONTENT MANAGER", false, v -> bridge.iceOpenContent()));
         page.addView(content);
         addGap(page, 10);
         page.addView(text("Windows .dll mods are not Android .so mods and cannot be loaded on this device.", 11, MUTED, false));
@@ -315,7 +318,7 @@ public final class IceHomeUi {
         addGap(instance, 10);
         instance.addView(action("SELECT VERSION", false, v -> host.iceSelectVersion()));
         addGap(instance, 8);
-        instance.addView(action("INSTANCE SETTINGS", false, v -> host.iceOpenInstanceSettings()));
+        instance.addView(action("INSTANCE SETTINGS", false, v -> bridge.iceOpenInstanceSettings()));
         page.addView(instance);
         addGap(page, 10);
         LinearLayout reliability = card();
