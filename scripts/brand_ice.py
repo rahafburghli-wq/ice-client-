@@ -181,7 +181,7 @@ def main() -> None:
         activity,
         '''        MinecraftActivityState.onDestroyed()
         stopInbuiltModServices()''',
-        '''        MinecraftActivityState.onDestroyed(this)
+        '''        MinecraftActivityState.onDestroyed()
         IceNativeModLoader.disableAndUnload()
         stopInbuiltModServices()''',
         "native mod unload on game exit"
