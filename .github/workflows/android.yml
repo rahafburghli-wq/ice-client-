@@ -171,3 +171,4 @@ jobs:
               exit 1
             fi
 # Rebuild the standalone branch after its Android source patcher fix.
+# Trigger a fresh standalone build after the Ice bridge callback correction.
