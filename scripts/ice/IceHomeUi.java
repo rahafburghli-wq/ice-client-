@@ -5,7 +5,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -65,9 +65,14 @@ public final class IceHomeUi {
         renderNav();
     }
 
-    public static void install(MainActivity host) {
+    public static void install(MainActivity host, View originalRoot) {
         IceHomeUi ui = new IceHomeUi(host);
-        host.setContentView(ui.root);
+        FrameLayout frame = new FrameLayout(host);
+        originalRoot.setAlpha(0f);
+        originalRoot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        frame.addView(originalRoot, new FrameLayout.LayoutParams(-1, -1));
+        frame.addView(ui.root, new FrameLayout.LayoutParams(-1, -1));
+        host.setContentView(frame);
     }
 
     private View header() {
