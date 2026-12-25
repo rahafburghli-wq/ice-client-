@@ -82,6 +82,16 @@ def main() -> None:
     public void iceSelectVersion() { showVersionSelectDialog(); }
     public void iceOpenInstanceSettings() { openInstanceSettings(); }
 
+    public List<Mod> iceGetInstalledMods() {
+        GameVersion selected = versionManager == null ? null : versionManager.getSelectedVersion();
+        return selected == null ? new ArrayList<>() : ModManager.forVersion(selected).getMods();
+    }
+
+    public void iceSetModEnabled(String modId, boolean enabled) {
+        GameVersion selected = versionManager == null ? null : versionManager.getSelectedVersion();
+        if (selected != null) ModManager.forVersion(selected).setModEnabled(modId, enabled);
+    }
+
     public void iceImportLevipack() {
         if (!isVersionManagerReady()) return;
         if (iceLevipackPicker == null) {
