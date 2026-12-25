@@ -125,7 +125,7 @@ def main() -> None:
     if not minecraft.is_file():
         raise RuntimeError(f"Missing Bedrock game activity: {minecraft}")
     kotlin = minecraft.read_text(encoding="utf-8")
-    import_anchor = "import androidx.appcompat.widget.AppCompatEditText\\n"
+    import_anchor = "import androidx.appcompat.widget.AppCompatEditText\n"
     kotlin = replace_once(
         kotlin, import_anchor,
         import_anchor + "import com.iceclient.launcher.game.IceClientOverlay\\n",
