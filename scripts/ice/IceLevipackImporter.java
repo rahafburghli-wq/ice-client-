@@ -183,8 +183,13 @@ public final class IceLevipackImporter {
                 throw new IOException("The manifest entry must point to an Android .so library.");
             }
 
-            JSONArray ranges = json.optJSONArray("minecraft_versions");
-            if (ranges != null && ranges.length() > 0 && !supportsVersion(ranges, currentVersion)) {
+            Object versionValue = json.opt("minecraft_versions");
+            if (versionValue instanceof JSONArray && ((JSONArray) versionValue).length() > 0
+                    && !supportsVersion((JSONArray) versionValue, currentVersion)) {
+                throw new IOException("This mod does not declare compatibility with Minecraft " + currentVersion + ".");
+            }
+            if (versionValue instanceof String && !((String) versionValue).trim().isEmpty()
+                    && !supportsVersion((String) versionValue, currentVersion)) {
                 throw new IOException("This mod does not declare compatibility with Minecraft " + currentVersion + ".");
             }
 
@@ -205,14 +210,21 @@ public final class IceLevipackImporter {
         }
     }
 
+    private static boolean supportsVersion(String declared, String current) {
+        if (declared == null || current == null) return false;
+        String pattern = declared.trim();
+        String game = current.trim();
+        if (pattern.isEmpty() || "*".equals(pattern)) return true;
+        if (pattern.endsWith("*")) return game.startsWith(pattern.substring(0, pattern.length() - 1));
+        return game.equals(pattern) || game.startsWith(pattern + ".");
+    }
+
     private static boolean supportsVersion(JSONArray ranges, String current) {
         if (current == null || current.trim().isEmpty()) return false;
         String game = current.trim();
         for (int i = 0; i < ranges.length(); i++) {
             String declared = ranges.optString(i, "").trim();
-            if (declared.isEmpty() || "*".equals(declared)) return true;
-            if (declared.endsWith("*") && game.startsWith(declared.substring(0, declared.length() - 1))) return true;
-            if (game.equals(declared) || game.startsWith(declared + ".")) return true;
+            if (supportsVersion(declared, game)) return true;
         }
         return false;
     }
