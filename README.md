@@ -27,13 +27,21 @@ Open the **Actions** tab and run **Build Ice Client (Android)**, or push a commi
 
 The CI debug signing key is temporary, so a later CI build may need the previous test APK uninstalled before installing the new one. A persistent release signing key can be configured before public releases.
 
-## Roadmap
+## Feature specification
+
+The complete planned scope is maintained in [FEATURES.md](FEATURES.md). Items marked ★ define the first public test release; all other entries are later roadmap items. The list is a specification, not a claim that those features have already been built.
+
+### LeviPack / LeviMC
+
+Ice is being wired to the Android Preloader API so Android ARM64 native mods can load from the selected instance's mods folder. Standalone `.levipack` / `.mcmod` packages contain a native `.so` plus a `manifest.json`; they are different from lip modpacks (`lip.toml`), which need a compatible package manager. The first LeviMC section is a browser/catalogue entry point, while archive import and native loading are being validated separately. Windows `.dll` / LeviLamina mods are not compatible with Android.
+
+### Roadmap
 
 1. Establish a repeatable Android APK build and verify launch on the target phone.
-2. Make the launcher, content manager, module toggles, and saved settings reliable.
-3. Port and validate the in-game menu and client modules against the exact Bedrock build.
-4. Add Ice-specific performance profiles and features, measuring real gameplay FPS and thermal behavior instead of advertising untested gains.
-5. Add a persistent release-signing workflow and publish versioned releases.
+2. Make launcher navigation, LeviPack import, and native mod loading reliable.
+3. Build the ★ first-release module set in [FEATURES.md](FEATURES.md).
+4. Add the remaining HUD, PvP, visuals, performance, replay, utility, and reliability features in phases.
+5. Measure real gameplay FPS and thermal behaviour before publishing performance claims; then add persistent release signing.
 
 ## Credits and license
 
