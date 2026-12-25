@@ -23,7 +23,7 @@ jobs:
       - name: Checkout Ice Client build scripts
         uses: actions/checkout@v4
         with:
-          ref: ice-original-android
+          ref: ${{ github.ref_name }}
           path: ice-client
 
       - name: Checkout pinned open-source Android Bedrock runtime foundation
