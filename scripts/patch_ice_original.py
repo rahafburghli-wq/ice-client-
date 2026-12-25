@@ -108,6 +108,8 @@ def main() -> None:
                     ModManager manager = ModManager.getInstance();
                     manager.setCurrentVersion(selected);
                     manager.refreshMods();
+                    com.iceclient.launcher.game.IceNativeBridge.loadInstalledLibrary(
+                            new File(selected.modsDir, "ice_client_core/libice_client_core.so"));
                 }
             } catch (Exception error) {
                 String reason = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
@@ -177,7 +179,7 @@ def main() -> None:
     import_anchor = "import androidx.appcompat.widget.AppCompatEditText\n"
     kotlin = replace_once(
         kotlin, import_anchor,
-        import_anchor + "import com.iceclient.launcher.game.IceClientOverlay\\n",
+        import_anchor + "import com.iceclient.launcher.game.IceClientOverlay\n",
         "Ice in-game overlay import"
     )
     start_anchor = """    private fun startInbuiltModServices() {
