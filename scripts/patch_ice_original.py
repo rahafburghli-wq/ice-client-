@@ -107,6 +107,40 @@ def main() -> None:
         "Ice-owned launcher surface install"
     )
 
+    # Keep the Ice interface as the only launcher surface. Session services remain behind the adapter.
+    text = replace_once(text, "        setupNavBar();\\n", "", "remove inherited launcher navigation")
+    updater_block = """        if (!isInstanceShortcutIntent()) {
+            new GithubReleaseUpdater(this, "LiteLDev", "LeviLauncher-Android", permissionResultLauncher).checkUpdateOnLaunch();
+        }
+"""
+    text = replace_once(text, updater_block, "", "remove inherited launcher self-updater")
+    text = replace_once(text, "        showEulaIfNeeded();\\n", "", "remove inherited launcher EULA screen")
+    text = replace_once(
+        text, "        binding.getRoot().post(this::showPostEulaFlow);",
+        "        getWindow().getDecorView().post(this::initializeLauncher);",
+        "start Ice launcher initialization on the Ice view"
+    )
+    text = replace_once(
+        text, "            showPostEulaFlow();\\n            return;",
+        "            initializeLauncher();\\n            return;",
+        "initialize game services without inherited changelog flow"
+    )
+    text = replace_once(
+        text, "        final View root = binding.getRoot();",
+        "        final View root = getWindow().getDecorView();",
+        "attach restart handoff to Ice decor view"
+    )
+    text = replace_once(
+        text, "                    binding.getRoot().postDelayed(this::showPostEulaFlow, 220L);",
+        "                    getWindow().getDecorView().postDelayed(this::initializeLauncher, 220L);",
+        "route deferred initialization to Ice decor view"
+    )
+    text = replace_once(
+        text, "        binding.getRoot().post(this::performActualLaunch);",
+        "        getWindow().getDecorView().post(this::performActualLaunch);",
+        "route shortcut launch to Ice decor view"
+    )
+
     wrappers = """    // Ice-owned UI actions. The Bedrock session itself remains behind this narrow adapter.
     public void iceLaunchGame() {
         GameVersion selected = versionManager == null ? null : versionManager.getSelectedVersion();
