@@ -222,7 +222,13 @@ private:
                 if (key == "size") config.crosshairSize = parseInt(value, config.crosshairSize);
                 else if (key == "opacity") config.crosshairOpacity = parseInt(value, config.crosshairOpacity);
                 else if (key == "snap") config.snapToCenter = parseBool(value, config.snapToCenter);
-                else return;
+                else if (key == "crosshairX") {
+                    config.crosshairX = parseFloat(value, config.crosshairX);
+                    config.snapToCenter = false;
+                } else if (key == "crosshairY") {
+                    config.crosshairY = parseFloat(value, config.crosshairY);
+                    config.snapToCenter = false;
+                } else return;
                 normalize(config);
                 self->mConfigFile->save();
             }
