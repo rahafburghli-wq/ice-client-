@@ -747,7 +747,8 @@ public final class LeviMcActivity extends AppCompatActivity {
 
     private String buildCatalogUrl() {
         android.net.Uri.Builder builder = android.net.Uri.parse(CATALOG_URL).buildUpon()
-                .appendQueryParameter("env", "client");
+                .appendQueryParameter("env", "client")
+                .appendQueryParameter("platform", "android-arm64");
         GameVersion version = selectedVersion();
         if (version != null && version.versionCode != null
                 && version.versionCode.matches("[0-9A-Za-z._+\\-]{1,64}")) {
