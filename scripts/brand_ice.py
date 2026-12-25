@@ -196,6 +196,7 @@ public final class Mod {
 public final class ModManager {
     private ModManager() {}
 
+    public static native boolean nativeLoadMod(String libPath, Mod mod);
     public static native boolean nativeLoadMod(String libPath, String modRootPath, Mod mod);
     public static native void nativeEnableLoadedMods();
     public static native void nativeDisableAndUnloadLoadedMods();
@@ -516,8 +517,8 @@ public final class IceNativeModLoader {
 
     private static int compareVersions(String left, String right) {
         try {
-            String[] a = left.split("\\\\.");
-            String[] b = right.split("\\\\.");
+            String[] a = left.split("\\.");
+            String[] b = right.split("\\.");
             for (int i = 0; i < Math.max(a.length, b.length); i++) {
                 long x = i < a.length ? Long.parseLong(a[i]) : 0;
                 long y = i < b.length ? Long.parseLong(b[i]) : 0;
