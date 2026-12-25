@@ -907,7 +907,7 @@ public final class LeviMcActivity extends AppCompatActivity {
         if (version != null && version.versionCode != null
                 && version.versionCode.matches("[0-9A-Za-z._+\\-]{1,64}")) {
             String catalogueVersion = version.versionCode;
-            String[] parts = catalogueVersion.split("\\\\.");
+            String[] parts = catalogueVersion.split("\\.");
             if (parts.length > 3) {
                 catalogueVersion = parts[0] + "." + parts[1] + "." + parts[2];
             }
