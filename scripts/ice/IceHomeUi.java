@@ -147,7 +147,7 @@ public final class IceHomeUi {
         addGap(tools, 10);
         tools.addView(action("MANAGE MODULES", false, v -> host.iceOpenMods()));
         addGap(tools, 8);
-        tools.addView(action("IMPORT A .LEVIPACK", false, v -> host.iceOpenMods()));
+        tools.addView(action("IMPORT A .LEVIPACK", false, v -> host.iceImportLevipack()));
         page.addView(tools);
         addGap(page, 12);
         page.addView(text("ICE IS UNDER ACTIVE DEVELOPMENT", 10, MUTED, true));
@@ -198,7 +198,7 @@ public final class IceHomeUi {
         mods.addView(text(".levipack  •  .mcmod  •  Android ARM64 .so", 13, TEXT, true));
         mods.addView(text("Open the mod manager to import a native mod package.", 12, MUTED, false));
         addGap(mods, 10);
-        mods.addView(action("IMPORT .LEVIPACK", true, v -> host.iceOpenMods()));
+        mods.addView(action("IMPORT .LEVIPACK", true, v -> host.iceImportLevipack()));
         page.addView(mods);
         addGap(page, 10);
         LinearLayout content = card();
