@@ -252,9 +252,12 @@ private:
             return;
         }
 
-        const float x = config.snapToCenter ? -20000.0f : config.crosshairX;
-        const float y = config.snapToCenter ? -20000.0f : config.crosshairY;
+        const auto surface = pl::modmenu::getHudSurfaceSize();
         const float size = static_cast<float>(config.crosshairSize);
+        const float x = config.snapToCenter || surface.width <= 0.0f
+                ? -20000.0f : config.crosshairX * surface.width;
+        const float y = config.snapToCenter || surface.height <= 0.0f
+                ? -20000.0f : config.crosshairY * surface.height;
         const float gap = std::max(3.0f, size * 0.22f);
         const float arm = size * 0.48f;
         const float alpha = static_cast<float>(config.crosshairOpacity) / 100.0f;
@@ -300,8 +303,10 @@ private:
         element.positionKeyX = "crosshairX";
         element.positionKeyY = "crosshairY";
         element.snapGroup = "ice_hud";
-        element.x = x - size;
-        element.y = y - size;
+        element.x = config.snapToCenter || surface.width <= 0.0f
+                ? -20000.0f - size : config.crosshairX * surface.width - size;
+        element.y = config.snapToCenter || surface.height <= 0.0f
+                ? -20000.0f - size : config.crosshairY * surface.height - size;
         element.width = size * 2.0f;
         element.height = size * 2.0f;
         element.gridSize = 8.0f;
