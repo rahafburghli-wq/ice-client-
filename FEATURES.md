@@ -1,0 +1,110 @@
+# Ice Client feature roadmap
+
+**Platform:** Minecraft Bedrock for Android (ARM64)  
+**★ = planned for the first public test release.**  
+This is a target specification, not a claim that every feature is already implemented. Features are marked complete only after they are built and tested on a device.
+
+## Core
+
+- ★ In-game mod menu with a floating button, search, and toggles
+- ★ HUD editor: move, resize, opacity, and snap
+- ★ Save/load configurations and profiles
+- Themes, accent colour, theme maker with preview
+- Shareable layout codes
+- Separate PvP, survival, and recording layouts
+- Settings backup and restore
+
+## HUD
+
+- ★ FPS, ping, CPS, and keystrokes
+- ★ Armour, durability, and potion effects
+- ★ Coordinates and direction
+- Clock, battery, memory, and speed
+- Server IP, session timer, stopwatch, and countdown
+- Item, potion, block, and arrow counters
+- Inventory and armour preview, held-item information
+- Combo counter, reach display, and target HUD
+- Compass bar, biome, day counter, and light level
+- TPS estimate, ping graph, and frame-time graph
+- Custom scoreboard, boss bar, and tab list
+- Pack and music display
+
+## PvP and controls
+
+- ★ Toggle sprint and sneak
+- ★ Custom crosshair
+- ★ Touch button editor and sensitivity
+- Zoom and quick perspective switch
+- Hit colour, hit particles, hit and kill sounds
+- Haptic feedback
+- Hotbar lock and drop protection
+- Gyro aiming and joystick settings
+- Hitboxes, freelook, snap look, and null movement (subject to server rules)
+
+## Visuals
+
+- ★ Low fire, low shield, and no hurt camera
+- Fullbright (subject to server rules)
+- Block outline and chunk borders
+- Time, weather, and sky changer
+- View model, hide hand, or hide HUD
+- Motion blur, damage tint, item physics, and small totem pop
+- Clear water and lava, custom hotbar
+- Nametag tweaks, swing animations, and capes
+
+## Performance
+
+- ★ Particle reducer
+- ★ FPS limiter and render-distance presets
+- Fog, cloud, shadow, and sky toggles
+- Entity and block-entity culling
+- Auto FPS mode and device benchmark
+- Battery saver and overheating warning
+- Per-server profiles
+
+## Replay and media
+
+- Screenshots, gallery, and screen recording
+- Replay mode with hideable controls
+- Camera paths, slow motion, and bookmarks
+- 30-second instant clip, auto clip on kills/wins
+- Trimmer and vertical export
+
+## Training and stats
+
+- Post-match report, personal bests, and graphs
+- Playtime and match stats
+- Aim, block-placing, and bridging drills
+
+## Utility
+
+- Waypoints and death location
+- Server quick-join and auto reconnect
+- Chat timestamps, history, filter, and mention alerts
+- Text macros and command hotkeys (chat only)
+- Auto GG (subject to server rules)
+- Nick hider and streamer mode
+- Pack and skin switcher
+
+## Reliability
+
+- Crash log viewer and safe mode
+- Automatically disable crashing modules
+- Update compatibility warnings
+- Server-rule presets
+
+## LeviPack and LeviMC integration
+
+- Import Android ARM64 .levipack, .mcmod, .zip, and .so native mods into the selected Minecraft instance.
+- Validate each archive before installation and reject path traversal or missing native entries.
+- Show installed native mods and load enabled mods through the Android Preloader at game start.
+- Provide a LeviMC section, with downloads and compatibility checks for the selected Minecraft version and Android ARM64.
+- Keep Windows .dll / LeviLamina builds out of Android downloads; they are not Android native mods.
+- Later: add the lip-compatible package manager for complete LeviMC package dependencies and modpacks (lip.toml).
+
+## Release and testing rules
+
+- First release targets Android ARM64 and the selected stable Bedrock version.
+- A module is not called working until it appears in the UI, can be enabled/disabled, persists its setting, and is tested in-game.
+- Performance claims must include repeatable in-world measurements on the target phone.
+- Features that may violate a server's rules must be clearly marked and disabled by default.
