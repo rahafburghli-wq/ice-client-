@@ -7,6 +7,8 @@ import sys
 MAIN = Path("app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.java")
 SOURCES = {
     Path("scripts/ice/IceHomeUi.java"): Path("app/src/main/java/com/iceclient/launcher/ui/IceHomeUi.java"),
+    Path("scripts/ice/IceLauncherHost.java"): Path("app/src/main/java/com/iceclient/launcher/ui/IceLauncherHost.java"),
+    Path("scripts/ice/IceModInfo.java"): Path("app/src/main/java/com/iceclient/launcher/ui/IceModInfo.java"),
     Path("scripts/ice/IceLevipackImporter.java"): Path("app/src/main/java/com/iceclient/launcher/mods/IceLevipackImporter.java"),
     Path("scripts/ice/IceClientOverlay.java"): Path("app/src/main/java/com/iceclient/launcher/game/IceClientOverlay.java"),
     Path("scripts/ice/IceNativeBridge.java"): Path("app/src/main/java/com/iceclient/launcher/game/IceNativeBridge.java"),
@@ -62,12 +64,17 @@ def main() -> None:
     imports = (
         import_anchor
         + "import com.iceclient.launcher.ui.IceHomeUi;\n"
+        + "import com.iceclient.launcher.ui.IceLauncherHost;\n"
+        + "import com.iceclient.launcher.ui.IceModInfo;\n"
         + "import com.iceclient.launcher.mods.IceLevipackImporter;\n"
         + "import org.levimc.launcher.core.mods.ModManager;\n"
         + "import java.io.File;\n"
         + "import com.iceclient.launcher.mods.IceCoreModInstaller;\n"
     )
     text = replace_once(text, import_anchor, imports, "Ice-owned Android feature imports")
+    text = replace_once(text, "public class MainActivity extends BaseActivity {",
+                        "public class MainActivity extends BaseActivity implements IceLauncherHost {",
+                        "Ice launcher backend interface")
 
     field_anchor = "    private ActivityMainBinding binding;\n"
     text = replace_once(
@@ -96,7 +103,7 @@ def main() -> None:
     text = replace_once(
         text,
         "        setContentView(binding.getRoot());",
-        "        IceHomeUi.install(this, binding.getRoot());",
+        "        IceHomeUi.install(this, this, binding.getRoot());",
         "Ice-owned launcher surface install"
     )
 
@@ -122,9 +129,15 @@ def main() -> None:
     public void iceSelectVersion() { showVersionSelectDialog(); }
     public void iceOpenInstanceSettings() { openInstanceSettings(); }
 
-    public List<Mod> iceGetInstalledMods() {
+    public List<IceModInfo> iceGetInstalledMods() {
         GameVersion selected = versionManager == null ? null : versionManager.getSelectedVersion();
-        return selected == null ? new ArrayList<>() : ModManager.forVersion(selected).getMods();
+        List<IceModInfo> result = new ArrayList<>();
+        if (selected == null) return result;
+        for (Mod mod : ModManager.forVersion(selected).getMods()) {
+            result.add(new IceModInfo(mod.getId(), mod.getDisplayName(), mod.getAuthor(),
+                    mod.getVersion(), mod.getEntryPath(), mod.isEnabled()));
+        }
+        return result;
     }
 
     public void iceSetModEnabled(String modId, boolean enabled) {
