@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ice-original-android
+      - ice-standalone-android
   workflow_dispatch:
 
 concurrency:
