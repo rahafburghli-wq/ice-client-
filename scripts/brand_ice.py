@@ -280,6 +280,141 @@ inline uintptr_t pl_resolve_signature(const char *signature, const char *moduleN
 #include "pl/Logger.hpp"
 ''')
 
+    # Xelo's bundled FPS, Zoom, and motion-blur sources still call the old
+    # Gloss API directly. The Android Preloader now owns GlossHook internally
+    # and exports pl::memory::hook; route these consumers through that API.
+    # This avoids depending on private Preloader source headers or duplicating
+    # GlossHook static state in the overlay libraries.
+    zoom_file = root / "app" / "src" / "main" / "cpp" / "XeloOverlay" / "src" / "zoom" / "zoom.cpp"
+    zoom = zoom_file.read_text(encoding="utf-8")
+    zoom = replace_once(zoom, '#include "pl/Gloss.h"\n', "",
+                        "Zoom legacy Gloss include")
+    zoom = replace_once(zoom, "    GlossInit(true);\n", "",
+                        "Zoom redundant Gloss initialization")
+    zoom_file.write_text(zoom, encoding="utf-8")
+
+    fps_file = root / "app" / "src" / "main" / "cpp" / "XeloOverlay" / "src" / "counter" / "fps.cpp"
+    fps = fps_file.read_text(encoding="utf-8")
+    fps = replace_once(
+        fps, '#include "pl/Gloss.h"',
+        '#include <dlfcn.h>\n#include "pl/memory/Hook.hpp"',
+        "FPS modern Preloader hook include"
+    )
+    fps = replace_once(
+        fps, "static EGLBoolean (*g_orig_eglSwapBuffers)(EGLDisplay, EGLSurface) = nullptr;\n",
+        "static EGLBoolean (*g_orig_eglSwapBuffers)(EGLDisplay, EGLSurface) = nullptr;\nstatic void *g_eglHandle = nullptr;\n",
+        "FPS EGL library handle state"
+    )
+    fps = replace_once(
+        fps,
+        '''static bool hookEglSwapBuffers() {
+    GHandle hEGL = GlossOpen("libEGL.so");
+    if (!hEGL) {
+        LOGE("Failed to open libEGL.so");
+        return false;
+    }
+
+    void* swap = (void*)GlossSymbol(hEGL, "eglSwapBuffers", nullptr);
+    if (!swap) {
+        LOGE("Failed to find eglSwapBuffers");
+        return false;
+    }
+
+    GHook h = GlossHook(swap, (void*)hook_eglSwapBuffers, (void**)&g_orig_eglSwapBuffers);
+    if (!h) {
+        LOGE("Failed to hook eglSwapBuffers");
+        return false;
+    }
+
+    LOGI("Successfully hooked eglSwapBuffers");
+    return true;
+}
+
+extern "C" {''',
+        '''static bool hookEglSwapBuffers() {
+    g_eglHandle = dlopen("libEGL.so", RTLD_NOW | RTLD_NOLOAD);
+    if (!g_eglHandle) {
+        g_eglHandle = dlopen("libEGL.so", RTLD_NOW);
+    }
+    if (!g_eglHandle) {
+        LOGE("Failed to open libEGL.so");
+        return false;
+    }
+
+    void *swap = dlsym(g_eglHandle, "eglSwapBuffers");
+    if (!swap) {
+        LOGE("Failed to find eglSwapBuffers");
+        return false;
+    }
+
+    if (pl::memory::hook(
+            swap,
+            reinterpret_cast<void *>(hook_eglSwapBuffers),
+            reinterpret_cast<void **>(&g_orig_eglSwapBuffers)) != 0) {
+        LOGE("Failed to hook eglSwapBuffers");
+        return false;
+    }
+
+    LOGI("Successfully hooked eglSwapBuffers");
+    return true;
+}
+
+extern "C" {''',
+        "FPS Gloss calls migrated to Preloader hook API"
+    )
+    fps = replace_once(fps, "    GlossInit(true);\n\n", "",
+                       "FPS redundant Gloss initialization")
+    if "Gloss" in fps:
+        raise RuntimeError("FPS source still depends on legacy Gloss API")
+    fps_file.write_text(fps, encoding="utf-8")
+
+    motion_blur_file = root / "app" / "src" / "main" / "cpp" / "xelo_motion_blur" / "src" / "main.cpp"
+    motion_blur = motion_blur_file.read_text(encoding="utf-8")
+    motion_blur = replace_once(
+        motion_blur,
+        '#include "pl/Hook.h"\n#include "pl/Gloss.h"',
+        '#include "pl/memory/Hook.hpp"',
+        "motion-blur modern Preloader hook include"
+    )
+    motion_blur = replace_once(
+        motion_blur,
+        '''static void* mainthread(void*) {
+    sleep(3);
+    GlossInit(true);
+    GHandle hegl = GlossOpen("libEGL.so");
+
+    if (hegl) {
+        void* swap = (void*)GlossSymbol(hegl, "eglSwapBuffers", nullptr);
+        if (swap) GlossHook(swap, (void*)hook_eglswapbuffers, (void**)&orig_eglswapbuffers);
+    }
+
+    return nullptr;
+}''',
+        '''static void* mainthread(void*) {
+    sleep(3);
+    void *eglHandle = dlopen("libEGL.so", RTLD_NOW | RTLD_NOLOAD);
+    if (!eglHandle) {
+        eglHandle = dlopen("libEGL.so", RTLD_NOW);
+    }
+
+    if (eglHandle) {
+        void *swap = dlsym(eglHandle, "eglSwapBuffers");
+        if (swap) {
+            pl::memory::hook(
+                swap,
+                reinterpret_cast<void *>(hook_eglswapbuffers),
+                reinterpret_cast<void **>(&orig_eglswapbuffers));
+        }
+    }
+
+    return nullptr;
+}''',
+        "motion-blur Gloss calls migrated to Preloader hook API"
+    )
+    if "Gloss" in motion_blur:
+        raise RuntimeError("Motion-blur source still depends on legacy Gloss API")
+    motion_blur_file.write_text(motion_blur, encoding="utf-8")
+
     # Route each launched Minecraft instance through the standalone Android
     # Preloader bridge. Xelo already loads libpreloader.so and the selected
     # Minecraft runtime before Mojang's Activity initializes.
