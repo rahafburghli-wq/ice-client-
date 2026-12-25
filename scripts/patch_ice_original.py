@@ -34,23 +34,23 @@ def main() -> None:
         raise RuntimeError(f"Missing Android MainActivity: {activity}")
     text = activity.read_text(encoding="utf-8")
 
-    import_anchor = "import org.levimc.launcher.databinding.ActivityMainBinding;\\n"
+    import_anchor = "import org.levimc.launcher.databinding.ActivityMainBinding;\n"
     imports = (
         import_anchor
-        + "import com.iceclient.launcher.ui.IceHomeUi;\\n"
-        + "import com.iceclient.launcher.mods.IceLevipackImporter;\\n"
-        + "import org.levimc.launcher.core.mods.ModManager;\\n"
+        + "import com.iceclient.launcher.ui.IceHomeUi;\n"
+        + "import com.iceclient.launcher.mods.IceLevipackImporter;\n"
+        + "import org.levimc.launcher.core.mods.ModManager;\n"
     )
     text = replace_once(text, import_anchor, imports, "Ice-owned Android feature imports")
 
-    field_anchor = "    private ActivityMainBinding binding;\\n"
+    field_anchor = "    private ActivityMainBinding binding;\n"
     text = replace_once(
         text, field_anchor,
-        field_anchor + "    private ActivityResultLauncher<String[]> iceLevipackPicker;\\n",
+        field_anchor + "    private ActivityResultLauncher<String[]> iceLevipackPicker;\n",
         "Ice .levipack picker field"
     )
 
-    create_anchor = "        super.onCreate(savedInstanceState);\\n        binding = ActivityMainBinding.inflate(getLayoutInflater());"
+    create_anchor = "        super.onCreate(savedInstanceState);\n        binding = ActivityMainBinding.inflate(getLayoutInflater());"
     create_replacement = """        super.onCreate(savedInstanceState);
         iceLevipackPicker = registerForActivityResult(
                 new ActivityResultContracts.OpenDocument(),
@@ -70,7 +70,7 @@ def main() -> None:
     text = replace_once(
         text,
         "        setContentView(binding.getRoot());",
-        "        setContentView(binding.getRoot());\\n        IceHomeUi.install(this);",
+        "        setContentView(binding.getRoot());\n        IceHomeUi.install(this);",
         "Ice-owned launcher surface install"
     )
 
