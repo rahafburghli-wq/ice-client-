@@ -235,6 +235,38 @@ def main() -> None:
         )
         gitmodules.write_text(gitdata, encoding="utf-8")
 
+    # Xelo's unpaircore consumes three legacy header names. The Android
+    # Preloader keeps the corresponding implementation under memory/*.hpp;
+    # these thin aliases preserve those call sites without duplicating hooks.
+    write_file(root, "app/src/main/cpp/Preloader/include/pl/Hook.h", r'''#pragma once
+#include "pl/memory/Hook.hpp"
+
+namespace pl::hook {
+using Priority = pl::memory::HookPriority;
+inline int pl_hook(pl::memory::FuncPtr target, pl::memory::FuncPtr detour,
+                   pl::memory::FuncPtr *original, Priority priority) {
+    return pl::memory::hook(target, detour, original, priority);
+}
+inline bool pl_unhook(pl::memory::FuncPtr target, pl::memory::FuncPtr detour) {
+    return pl::memory::unhook(target, detour);
+}
+} // namespace pl::hook
+''')
+    write_file(root, "app/src/main/cpp/Preloader/include/pl/Signature.h", r'''#pragma once
+#include <cstdint>
+#include "pl/memory/Signature.hpp"
+
+namespace pl::signature {
+inline uintptr_t pl_resolve_signature(const char *signature, const char *moduleName) {
+    if (!signature || !moduleName) return 0;
+    return pl::memory::resolveSignature(signature, moduleName);
+}
+} // namespace pl::signature
+''')
+    write_file(root, "app/src/main/cpp/Preloader/include/pl/Logger.h", r'''#pragma once
+#include "pl/Logger.hpp"
+''')
+
     # Route each launched Minecraft instance through the standalone Android
     # Preloader bridge. Xelo already loads libpreloader.so and the selected
     # Minecraft runtime before Mojang's Activity initializes.
