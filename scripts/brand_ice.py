@@ -132,6 +132,17 @@ def main() -> None:
 
     patch_xml_activity(manifest_file)
 
+    # The original Xelo submodule uses an older loader API. Keep the project
+    # build path stable but point the source bundle at LeviMC's Android API.
+    gitmodules = root / ".gitmodules"
+    if gitmodules.is_file():
+        gitdata = gitmodules.read_text(encoding="utf-8")
+        gitdata = gitdata.replace(
+            "https://github.com/Viablecobra/Preloader.git",
+            "https://github.com/LiteLDev/preloader-android.git"
+        )
+        gitmodules.write_text(gitdata, encoding="utf-8")
+
     # Route each launched Minecraft instance through the standalone Android
     # Preloader bridge. Xelo already loads libpreloader.so and the selected
     # Minecraft runtime before Mojang's Activity initializes.
@@ -168,7 +179,7 @@ def main() -> None:
     )
     activity = replace_once(
         activity,
-        '''        MinecraftActivityState.onDestroyed(this)
+        '''        MinecraftActivityState.onDestroyed()
         stopInbuiltModServices()''',
         '''        MinecraftActivityState.onDestroyed(this)
         IceNativeModLoader.disableAndUnload()
