@@ -82,14 +82,16 @@
 - Update compatibility warnings
 - Server-rule presets
 
+
 ---
 
 ## Implementation status
 
-This file is the complete Ice Client roadmap. A ★ marks first-release priority; it does not mean the feature is already implemented.
+The ★ markers define the first-release acceptance scope; they do not claim implementation. In this transition milestone:
+- The Ice-authored Home, Mods, HUD, Packs, and Settings navigation surface has been added.
+- A dedicated .levipack importer has been added for Android ARM64 native mods. It validates the archive and manifest before installing and refreshes the selected instance's mod registry.
+- Existing game-launch/session setup is still backed by a pinned, licensed open-source Android runtime foundation. Its inherited mods/content management screens are temporary bridges, not Ice's final UX.
+- The following first-release gameplay systems are **not yet complete or verified**: Ice's own in-game module menu and runtime registry; HUD data readers and renderer/editor; ping, armour, durability, potion, coordinate and direction data; sprint/sneak; crosshair integration; touch-button editor; low-fire/low-shield/no-hurt-camera renderer changes; particle reducer; FPS limiter; render-distance presets; config persistence/profile switching.
+- All non-star roadmap items remain planned until implemented and tested.
 
-The Android launcher foundation already includes a searchable/toggleable in-game module menu, a HUD editor for supported overlays, FPS/CPS display modules, Auto Sprint, FPS unlocker, and configurable touch/control utilities from the pinned LeviLauncher source.
-
-Ice Client's own **Custom Crosshair** module has now been added to the Android source-injection step in CI. It provides an adjustable centre crosshair with size and opacity settings. It still requires a successful Android build and on-device gameplay test before being marked verified.
-
-The other first-release items remain pending dedicated implementation and testing. In particular, HUD values such as ping, armour, durability, potion effects, coordinates and direction, plus Bedrock rendering changes such as low fire/shield and no hurt camera, need reliable game-state or renderer integration; a launcher-side toggle alone cannot implement them.
+Features that require Bedrock memory, renderer, network, or input access must be implemented through version-aware native adapters. A launcher toggle or mock HUD value does not count as a working gameplay feature.
