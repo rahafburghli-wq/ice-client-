@@ -13,6 +13,8 @@ import android.widget.Switch;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.List;
+
 import org.levimc.launcher.ui.activities.MainActivity;
 import org.levimc.launcher.core.mods.Mod;
 
