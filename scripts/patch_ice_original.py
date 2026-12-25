@@ -115,6 +115,7 @@ def main() -> None:
 """
     text = replace_once(text, updater_block, "", "remove inherited launcher self-updater")
     text = replace_once(text, "        showEulaIfNeeded();\n", "", "remove inherited launcher EULA screen")
+    text = replace_once(text, "        setupOnBackPressedCallback();\n", "", "remove inherited launcher exit dialog")
     text = replace_once(
         text, "        binding.getRoot().post(this::showPostEulaFlow);",
         "        getWindow().getDecorView().post(this::initializeLauncher);",
