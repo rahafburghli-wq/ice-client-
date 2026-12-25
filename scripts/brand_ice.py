@@ -137,6 +137,7 @@ def main() -> None:
     if not menu_layout_file.is_file() or not menu_dialog_file.is_file():
         raise RuntimeError("Expected in-game mod menu sources were not found")
     menu_layout = menu_layout_file.read_text(encoding="utf-8")
+    menu_layout = menu_layout.replace('android:text="Xelo Client"', 'android:text="Ice Client"')
     recycler_marker = '''            <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/mod_recycler_view"'''
     search_view = '''            <EditText
