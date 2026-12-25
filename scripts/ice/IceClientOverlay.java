@@ -84,6 +84,12 @@ public final class IceClientOverlay {
         crosshair = new CrosshairView(activity);
         overlayRoot.addView(crosshair, new FrameLayout.LayoutParams(-1, -1));
         syncNativeCrosshair();
+        overlayRoot.postDelayed(() -> {
+            if (overlayRoot.getParent() != null) syncNativeCrosshair();
+        }, 1200L);
+        overlayRoot.postDelayed(() -> {
+            if (overlayRoot.getParent() != null) syncNativeCrosshair();
+        }, 2800L);
 
         menuButton = new TextView(activity);
         menuButton.setText("ICE");
