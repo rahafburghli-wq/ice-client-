@@ -6,6 +6,10 @@ on:
       - ice-original-android
   workflow_dispatch:
 
+concurrency:
+  group: ice-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
