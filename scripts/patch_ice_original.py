@@ -233,8 +233,8 @@ def main() -> None:
     splash_text = replace_once(
         splash_text,
         "        binding.tvVersion.setText(getString(R.string.splash_version, BuildConfig.VERSION_NAME));",
-        "        binding.imgLeaf.setImageResource(R.drawable.ic_ice_logo);\\n"
-        + "        binding.tvVersion.setText(\\"ICE CLIENT  •  ANDROID\\");",
+        "        binding.imgLeaf.setImageResource(R.drawable.ic_ice_logo);\n"
+        + "        binding.tvVersion.setText(\"ICE CLIENT  •  ANDROID\");",
         "Ice splash logo and title"
     )
     splash.write_text(splash_text, encoding="utf-8")
