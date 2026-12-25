@@ -64,6 +64,7 @@ def main() -> None:
         + "import com.iceclient.launcher.ui.IceHomeUi;\n"
         + "import com.iceclient.launcher.mods.IceLevipackImporter;\n"
         + "import org.levimc.launcher.core.mods.ModManager;\n"
+        + "import java.io.File;\n"
         + "import com.iceclient.launcher.mods.IceCoreModInstaller;\n"
     )
     text = replace_once(text, import_anchor, imports, "Ice-owned Android feature imports")
