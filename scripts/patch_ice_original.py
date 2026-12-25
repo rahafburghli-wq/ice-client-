@@ -178,8 +178,8 @@ def main() -> None:
     import_anchor = "import androidx.appcompat.widget.AppCompatEditText\n"
     kotlin = replace_once(
         kotlin, import_anchor,
-        import_anchor + "import com.iceclient.launcher.game.IceClientOverlay\n",
-        + "import com.iceclient.launcher.game.IceNativeBridge\\n",
+        import_anchor + "import com.iceclient.launcher.game.IceClientOverlay\n"
+        + "import com.iceclient.launcher.game.IceNativeBridge\n",
         "Ice in-game overlay import"
     )
     start_anchor = """    private fun startInbuiltModServices() {
