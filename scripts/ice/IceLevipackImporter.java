@@ -152,7 +152,7 @@ public final class IceLevipackImporter {
             ZipEntry entry = entries.nextElement();
             if (++count > MAX_ENTRIES) throw new IOException("The package contains too many files.");
             validateArchivePath(entry.getName());
-            if (!entry.isDirectory() && entry.getName().endsWith("manifest.json")) {
+            if (!entry.isDirectory() && ("manifest.json".equals(entry.getName()) || entry.getName().endsWith("/manifest.json"))) {
                 if (manifestEntry != null) throw new IOException("The package must contain exactly one manifest.json.");
                 manifestEntry = entry;
                 manifestPath = entry.getName();
@@ -191,7 +191,7 @@ public final class IceLevipackImporter {
             PackageRoot result = new PackageRoot();
             int slash = manifestPath.lastIndexOf('/');
             result.prefix = slash < 0 ? "" : manifestPath.substring(0, slash + 1);
-            String folderName = slash < 0 ? name : manifestPath.substring(0, slash);
+            String folderName = slash < 0 ? name.replaceAll("[^A-Za-z0-9._-]", "_") : manifestPath.substring(0, slash);
             int lastSlash = folderName.lastIndexOf('/');
             if (lastSlash >= 0) folderName = folderName.substring(lastSlash + 1);
             result.id = sanitizeId(folderName);
