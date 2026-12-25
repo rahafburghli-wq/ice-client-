@@ -736,7 +736,7 @@ public final class LeviMcActivity extends AppCompatActivity {
         GameVersion version = selectedVersion();
         String versionText = version == null ? "No Minecraft instance selected"
                 : "Minecraft " + version.versionCode;
-        status.setText(versionText + "  ·  Android ARM64\nOn LeviMC, choose the Android ARM64 client build and check its Minecraft / Preloader requirements.");
+        status.setText(versionText + "  ·  Android ARM64\nOnly Android ARM64 .levipack / .so mods can run here. Windows .dll / LeviLamina mods are not Android mods. If LeviMC shows no compatible build, that mod is not published for this game version.");
     }
 
     private GameVersion selectedVersion() {
