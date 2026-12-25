@@ -8,6 +8,7 @@ MAIN = Path("app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.ja
 SOURCES = {
     Path("scripts/ice/IceHomeUi.java"): Path("app/src/main/java/com/iceclient/launcher/ui/IceHomeUi.java"),
     Path("scripts/ice/IceLevipackImporter.java"): Path("app/src/main/java/com/iceclient/launcher/mods/IceLevipackImporter.java"),
+    Path("scripts/ice/IceClientOverlay.java"): Path("app/src/main/java/com/iceclient/launcher/game/IceClientOverlay.java"),
 }
 
 def replace_once(text: str, old: str, new: str, label: str) -> str:
@@ -119,6 +120,39 @@ def main() -> None:
 """
     text = replace_once(text, "    private void launchGame() {", wrappers + "    private void launchGame() {",
                         "Ice-owned launcher and package actions")
+
+    minecraft = root / "app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftActivity.kt"
+    if not minecraft.is_file():
+        raise RuntimeError(f"Missing Bedrock game activity: {minecraft}")
+    kotlin = minecraft.read_text(encoding="utf-8")
+    import_anchor = "import androidx.appcompat.widget.AppCompatEditText\\n"
+    kotlin = replace_once(
+        kotlin, import_anchor,
+        import_anchor + "import com.iceclient.launcher.game.IceClientOverlay\\n",
+        "Ice in-game overlay import"
+    )
+    start_anchor = """    private fun startInbuiltModServices() {
+        overlayManager = InbuiltOverlayManager(this)
+        overlayManager?.showEnabledOverlays()
+    }"""
+    start_replacement = """    private fun startInbuiltModServices() {
+        overlayManager = InbuiltOverlayManager(this)
+        overlayManager?.showEnabledOverlays()
+        IceClientOverlay.attach(this)
+    }"""
+    kotlin = replace_once(kotlin, start_anchor, start_replacement, "Ice in-game overlay attach")
+    stop_anchor = """    private fun stopInbuiltModServices() {
+        overlayManager?.hideAllOverlays()
+        overlayManager = null
+    }"""
+    stop_replacement = """    private fun stopInbuiltModServices() {
+        IceClientOverlay.detach(this)
+        overlayManager?.hideAllOverlays()
+        overlayManager = null
+    }"""
+    kotlin = replace_once(kotlin, stop_anchor, stop_replacement, "Ice in-game overlay detach")
+    minecraft.write_text(kotlin, encoding="utf-8")
+
     activity.write_text(text, encoding="utf-8")
     print("Installed Ice-owned home UI, direct secure .levipack import, and Bedrock session bridge.")
 
