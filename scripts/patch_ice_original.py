@@ -96,7 +96,7 @@ def main() -> None:
     text = replace_once(
         text,
         "        setContentView(binding.getRoot());",
-        "        setContentView(binding.getRoot());\n        IceHomeUi.install(this, binding.getRoot());",
+        "        IceHomeUi.install(this, binding.getRoot());",
         "Ice-owned launcher surface install"
     )
 
