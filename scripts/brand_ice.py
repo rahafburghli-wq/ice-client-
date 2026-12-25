@@ -224,6 +224,19 @@ def main() -> None:
 
     patch_xml_activity(manifest_file)
 
+    # unpaircore included old Preloader headers from a lowercase source path.
+    # Point it directly at the compatibility shims in the new Preloader include tree.
+    unpair_cmake_file = root / "app" / "src" / "main" / "cpp" / "unpaircore" / "CMakeLists.txt"
+    unpair_cmake = unpair_cmake_file.read_text(encoding="utf-8")
+    if "${CMAKE_SOURCE_DIR}/Preloader/include" not in unpair_cmake:
+        unpair_cmake = replace_once(
+            unpair_cmake,
+            "        src\n        ${CMAKE_SOURCE_DIR}/preloader/src",
+            "        src\n        ${CMAKE_SOURCE_DIR}/Preloader/include\n        ${CMAKE_SOURCE_DIR}/preloader/src",
+            "unpaircore Preloader compatibility include path"
+        )
+    unpair_cmake_file.write_text(unpair_cmake, encoding="utf-8")
+
     # The original Xelo submodule uses an older loader API. Keep the project
     # build path stable but point the source bundle at LeviMC's Android API.
     gitmodules = root / ".gitmodules"
