@@ -75,6 +75,13 @@ def main() -> None:
     text = replace_once(text, "public class MainActivity extends BaseActivity {",
                         "public class MainActivity extends BaseActivity implements IceLauncherHost {",
                         "Ice launcher backend interface")
+    text = replace_once(
+        text, "public class MainActivity extends BaseActivity implements IceLauncherHost {",
+        "public class MainActivity extends BaseActivity implements IceLauncherHost {\\n"
+        + "    @Override\\n"
+        + "    protected boolean shouldSkipNavBar() { return true; }\\n",
+        "disable inherited navigation shell for Ice UI"
+    )
 
     field_anchor = "    private ActivityMainBinding binding;\n"
     text = replace_once(
