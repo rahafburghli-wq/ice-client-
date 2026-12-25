@@ -906,7 +906,12 @@ public final class LeviMcActivity extends AppCompatActivity {
         GameVersion version = selectedVersion();
         if (version != null && version.versionCode != null
                 && version.versionCode.matches("[0-9A-Za-z._+\\-]{1,64}")) {
-            builder.appendQueryParameter("gv", version.versionCode);
+            String catalogueVersion = version.versionCode;
+            String[] parts = catalogueVersion.split("\\\\.");
+            if (parts.length > 3) {
+                catalogueVersion = parts[0] + "." + parts[1] + "." + parts[2];
+            }
+            builder.appendQueryParameter("gv", catalogueVersion);
         }
         return builder.build().toString();
     }
