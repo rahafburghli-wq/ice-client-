@@ -3,9 +3,9 @@ package com.iceclient.launcher.ui;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.content.SharedPreferences;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -26,13 +26,9 @@ import org.levimc.launcher.core.mods.Mod;
  * authored by Ice rather than reusing the upstream launcher layout.
  */
 public final class IceHomeUi {
-    private static final int BG = Color.rgb(8, 13, 23);
-    private static final int PANEL = Color.rgb(17, 26, 42);
-    private static final int PANEL_ALT = Color.rgb(22, 34, 53);
-    private static final int TEXT = Color.rgb(240, 247, 255);
-    private static final int MUTED = Color.rgb(151, 171, 194);
-    private static final int ACCENT = Color.rgb(83, 207, 246);
-    private static final int ACCENT_DARK = Color.rgb(27, 119, 166);
+    private int BG, PANEL, PANEL_ALT, TEXT, MUTED, ACCENT, ACCENT_DARK;
+    private String themeName = "Ice";
+    private TextView titleLabel, subLabel, statusLabel;
 
     private final MainActivity host;
     private final LinearLayout root;
@@ -42,6 +38,7 @@ public final class IceHomeUi {
 
     private IceHomeUi(MainActivity host) {
         this.host = host;
+        loadTheme();
         root = new LinearLayout(host);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
@@ -70,14 +67,11 @@ public final class IceHomeUi {
         renderNav();
     }
 
-    public static void install(MainActivity host, View originalRoot) {
+    public static void install(MainActivity host, View ignoredLegacyRoot) {
+        // Ice owns the actual content view. The upstream launcher layout is not
+        // retained behind a transparent overlay or left in the view hierarchy.
         IceHomeUi ui = new IceHomeUi(host);
-        FrameLayout frame = new FrameLayout(host);
-        originalRoot.setAlpha(0f);
-        originalRoot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        frame.addView(originalRoot, new FrameLayout.LayoutParams(-1, -1));
-        frame.addView(ui.root, new FrameLayout.LayoutParams(-1, -1));
-        host.setContentView(frame);
+        host.setContentView(ui.root);
     }
 
     private View header() {
@@ -88,25 +82,25 @@ public final class IceHomeUi {
         LinearLayout brand = new LinearLayout(host);
         brand.setOrientation(LinearLayout.VERTICAL);
 
-        TextView name = text("ICE", 25, TEXT, true);
-        name.setLetterSpacing(0.16f);
-        TextView sub = text("BEDROCK CLIENT", 10, MUTED, true);
-        sub.setLetterSpacing(0.18f);
-        brand.addView(name);
-        brand.addView(sub);
+        titleLabel = text("ICE", 25, TEXT, true);
+        titleLabel.setLetterSpacing(0.16f);
+        subLabel = text("ANDROID BEDROCK CLIENT", 10, MUTED, true);
+        subLabel.setLetterSpacing(0.18f);
+        brand.addView(titleLabel);
+        brand.addView(subLabel);
         wrap.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView status = text("ANDROID  •  ARM64", 10, ACCENT, true);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(dp(12), dp(8), dp(12), dp(8));
-        status.setBackground(round(Color.rgb(16, 48, 66), 30));
-        wrap.addView(status, new LinearLayout.LayoutParams(-2, -2));
+        statusLabel = text(themeName.toUpperCase(java.util.Locale.ROOT), 10, ACCENT, true);
+        statusLabel.setGravity(Gravity.CENTER);
+        statusLabel.setPadding(dp(12), dp(8), dp(12), dp(8));
+        statusLabel.setBackground(round(PANEL_ALT, 30));
+        wrap.addView(statusLabel, new LinearLayout.LayoutParams(-2, -2));
         return wrap;
     }
 
     private void renderNav() {
         nav.removeAllViews();
-        String[] pages = {"HOME", "MODS", "HUD", "PACKS", "SETTINGS"};
+        String[] pages = {"HOME", "MODS", "HUD", "PACKS", "THEME", "SETTINGS"};
         for (String key : pages) {
             TextView item = text(key, 10, key.equals(activePage) ? BG : MUTED, true);
             item.setGravity(Gravity.CENTER);
@@ -127,6 +121,7 @@ public final class IceHomeUi {
             case "MODS": showMods(); break;
             case "HUD": showHud(); break;
             case "PACKS": showPacks(); break;
+            case "THEME": showThemes(); break;
             case "SETTINGS": showSettings(); break;
             default: showHome(); break;
         }
@@ -156,6 +151,8 @@ public final class IceHomeUi {
         tools.addView(text("QUICK ACCESS", 10, ACCENT, true));
         addGap(tools, 10);
         tools.addView(action("MANAGE MODULES", false, v -> navigate("MODS")));
+        addGap(tools, 8);
+        tools.addView(action("OPEN THEME STUDIO", false, v -> navigate("THEME")));
         addGap(tools, 8);
         tools.addView(action("IMPORT A .LEVIPACK", false, v -> host.iceImportLevipack()));
         page.addView(tools);
@@ -305,6 +302,13 @@ public final class IceHomeUi {
         page.addView(text("ICE SETTINGS", 11, ACCENT, true));
         page.addView(text("Make the client work your way.", 24, TEXT, true));
         addGap(page, 14);
+        LinearLayout theme = card();
+        theme.addView(text("APPEARANCE", 10, ACCENT, true));
+        theme.addView(text("Current theme: " + themeName, 15, TEXT, true));
+        addGap(theme, 8);
+        theme.addView(action("OPEN THEME STUDIO", true, v -> navigate("THEME")));
+        page.addView(theme);
+        addGap(page, 10);
         LinearLayout instance = card();
         instance.addView(text("GAME INSTANCE", 10, ACCENT, true));
         instance.addView(text("Choose the installed Bedrock version to launch.", 12, MUTED, false));
@@ -318,6 +322,148 @@ public final class IceHomeUi {
         reliability.addView(text("RELIABILITY", 10, ACCENT, true));
         reliability.addView(text("Crash logs, safe mode, compatibility warnings and automatic disabling of crashing modules are part of the Ice roadmap.", 12, MUTED, false));
         page.addView(reliability);
+    }
+
+    private void showThemes() {
+        page.addView(text("ICE THEME STUDIO", 11, ACCENT, true));
+        page.addView(text("Set the atmosphere.", 27, TEXT, true));
+        page.addView(text("Choose a full interface palette. Your selection is saved on this device and updates the launcher instantly.", 13, MUTED, false));
+        addGap(page, 14);
+
+        LinearLayout preview = card();
+        preview.addView(text("LIVE PREVIEW  •  " + themeName.toUpperCase(java.util.Locale.ROOT), 10, ACCENT, true));
+        addGap(preview, 8);
+        preview.addView(text("Ice Client", 23, TEXT, true));
+        preview.addView(text("A clean, focused Bedrock setup.", 12, MUTED, false));
+        addGap(preview, 12);
+        LinearLayout chips = new LinearLayout(host);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        int[] swatches = {ACCENT, ACCENT_DARK, PANEL_ALT};
+        for (int color : swatches) {
+            View swatch = new View(host);
+            swatch.setBackground(round(color, 20));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(28), dp(28));
+            lp.rightMargin = dp(8);
+            chips.addView(swatch, lp);
+        }
+        preview.addView(chips);
+        addGap(preview, 12);
+        preview.addView(action("PREVIEW BUTTON", true, v -> { }));
+        page.addView(preview);
+        addGap(page, 14);
+
+        page.addView(text("AVAILABLE PALETTES", 10, ACCENT, true));
+        addGap(page, 8);
+        String[] themes = {"Poly Frost", "Ice", "Glacier", "Ruby", "Sapphire", "Emerald", "Netherite"};
+        String[] descriptions = {
+            "Soft violet frost with a cool graphite base",
+            "Bright arctic cyan and deep midnight blue",
+            "Glacial teal with icy blue surfaces",
+            "Dark crimson with polished ruby accents",
+            "Royal blue with sapphire highlights",
+            "Forest green with luminous emerald accents",
+            "Forged charcoal, warm metal and muted ember"
+        };
+        int[] accents = {
+            Color.rgb(184, 164, 255), Color.rgb(83, 207, 246),
+            Color.rgb(111, 224, 218), Color.rgb(255, 91, 128),
+            Color.rgb(102, 151, 255), Color.rgb(90, 215, 145),
+            Color.rgb(222, 157, 99)
+        };
+        for (int i = 0; i < themes.length; i++) {
+            final String selected = themes[i];
+            LinearLayout option = new LinearLayout(host);
+            option.setOrientation(LinearLayout.HORIZONTAL);
+            option.setGravity(Gravity.CENTER_VERTICAL);
+            option.setPadding(dp(12), dp(11), dp(12), dp(11));
+            GradientDrawable optionBg = round(PANEL, 16);
+            optionBg.setStroke(dp(themeName.equals(selected) ? 2 : 1),
+                    themeName.equals(selected) ? ACCENT : PANEL_ALT);
+            option.setBackground(optionBg);
+
+            View swatch = new View(host);
+            swatch.setBackground(round(accents[i], 20));
+            option.addView(swatch, new LinearLayout.LayoutParams(dp(34), dp(34)));
+
+            LinearLayout words = new LinearLayout(host);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.setPadding(dp(12), 0, dp(8), 0);
+            words.addView(text(themes[i] + (themeName.equals(selected) ? "  ✓" : ""),
+                    14, TEXT, true));
+            words.addView(text(descriptions[i], 10, MUTED, false));
+            option.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            option.setOnClickListener(v -> selectTheme(selected));
+            LinearLayout.LayoutParams optionLp = new LinearLayout.LayoutParams(-1, -2);
+            optionLp.bottomMargin = dp(8);
+            page.addView(option, optionLp);
+        }
+        addGap(page, 8);
+        page.addView(text("Theme previews are local UI previews; they do not require starting Minecraft.", 11, MUTED, false));
+    }
+
+    private void loadTheme() {
+        SharedPreferences prefs = host.getSharedPreferences("ice_client_preferences", 0);
+        applyThemePalette(prefs.getString("launcher_theme", "Ice"));
+    }
+
+    private void selectTheme(String name) {
+        applyThemePalette(name);
+        host.getSharedPreferences("ice_client_preferences", 0)
+                .edit().putString("launcher_theme", themeName).apply();
+        root.setBackgroundColor(BG);
+        if (titleLabel != null) titleLabel.setTextColor(TEXT);
+        if (subLabel != null) subLabel.setTextColor(MUTED);
+        if (statusLabel != null) {
+            statusLabel.setText(themeName.toUpperCase(java.util.Locale.ROOT));
+            statusLabel.setTextColor(ACCENT);
+            statusLabel.setBackground(round(PANEL_ALT, 30));
+        }
+        nav.setBackground(round(PANEL, 22));
+        renderPage();
+        renderNav();
+    }
+
+    private void applyThemePalette(String name) {
+        themeName = name == null ? "Ice" : name;
+        switch (themeName) {
+            case "Poly Frost":
+                BG = Color.rgb(10, 10, 23); PANEL = Color.rgb(22, 21, 41);
+                PANEL_ALT = Color.rgb(37, 34, 62); TEXT = Color.rgb(247, 245, 255);
+                MUTED = Color.rgb(176, 171, 205); ACCENT = Color.rgb(184, 164, 255);
+                ACCENT_DARK = Color.rgb(112, 91, 185); break;
+            case "Glacier":
+                BG = Color.rgb(6, 17, 23); PANEL = Color.rgb(15, 37, 46);
+                PANEL_ALT = Color.rgb(23, 53, 64); TEXT = Color.rgb(237, 252, 255);
+                MUTED = Color.rgb(151, 191, 201); ACCENT = Color.rgb(111, 224, 218);
+                ACCENT_DARK = Color.rgb(37, 139, 143); break;
+            case "Ruby":
+                BG = Color.rgb(20, 7, 13); PANEL = Color.rgb(40, 15, 26);
+                PANEL_ALT = Color.rgb(57, 21, 37); TEXT = Color.rgb(255, 241, 246);
+                MUTED = Color.rgb(199, 153, 170); ACCENT = Color.rgb(255, 91, 128);
+                ACCENT_DARK = Color.rgb(172, 38, 77); break;
+            case "Sapphire":
+                BG = Color.rgb(7, 12, 27); PANEL = Color.rgb(18, 29, 57);
+                PANEL_ALT = Color.rgb(27, 43, 78); TEXT = Color.rgb(241, 246, 255);
+                MUTED = Color.rgb(157, 176, 213); ACCENT = Color.rgb(102, 151, 255);
+                ACCENT_DARK = Color.rgb(49, 88, 177); break;
+            case "Emerald":
+                BG = Color.rgb(6, 18, 12); PANEL = Color.rgb(16, 39, 27);
+                PANEL_ALT = Color.rgb(25, 55, 38); TEXT = Color.rgb(239, 255, 245);
+                MUTED = Color.rgb(155, 190, 169); ACCENT = Color.rgb(90, 215, 145);
+                ACCENT_DARK = Color.rgb(34, 133, 83); break;
+            case "Netherite":
+                BG = Color.rgb(16, 14, 12); PANEL = Color.rgb(36, 31, 26);
+                PANEL_ALT = Color.rgb(52, 44, 36); TEXT = Color.rgb(255, 248, 239);
+                MUTED = Color.rgb(190, 176, 159); ACCENT = Color.rgb(222, 157, 99);
+                ACCENT_DARK = Color.rgb(139, 86, 46); break;
+            case "Ice":
+            default:
+                themeName = "Ice";
+                BG = Color.rgb(8, 13, 23); PANEL = Color.rgb(17, 26, 42);
+                PANEL_ALT = Color.rgb(22, 34, 53); TEXT = Color.rgb(240, 247, 255);
+                MUTED = Color.rgb(151, 171, 194); ACCENT = Color.rgb(83, 207, 246);
+                ACCENT_DARK = Color.rgb(27, 119, 166); break;
+        }
     }
 
     private LinearLayout card() {
