@@ -83,15 +83,32 @@
 - Server-rule presets
 
 
+
 ---
 
 ## Implementation status
 
-The ★ markers define the first-release acceptance scope; they do not claim implementation. In this transition milestone:
-- The Ice-authored Home, Mods, HUD, Packs, and Settings navigation surface has been added.
-- A dedicated .levipack importer has been added for Android ARM64 native mods. It validates the archive and manifest before installing and refreshes the selected instance's mod registry.
-- Existing game-launch/session setup is still backed by a pinned, licensed open-source Android runtime foundation. Its inherited mods/content management screens are temporary bridges, not Ice's final UX.
-- The following first-release gameplay systems are **not yet complete or verified**: Ice's own in-game module menu and runtime registry; HUD data readers and renderer/editor; ping, armour, durability, potion, coordinate and direction data; sprint/sneak; crosshair integration; touch-button editor; low-fire/low-shield/no-hurt-camera renderer changes; particle reducer; FPS limiter; render-distance presets; config persistence/profile switching.
-- All non-star roadmap items remain planned until implemented and tested.
+This is the complete requested roadmap. A ★ means required for the first public release; it does not mean already completed.
 
-Features that require Bedrock memory, renderer, network, or input access must be implemented through version-aware native adapters. A launcher toggle or mock HUD value does not count as a working gameplay feature.
+### Implemented in the current source (build/device verification still required)
+- Ice-authored Home, Mods, HUD, Packs and Settings navigation.
+- Ice-owned installed-mod list with search and per-mod enable/disable for the selected Bedrock instance.
+- Android .levipack document picker/importer with archive path checks, manifest/version checks, ARM64 ELF validation, staging and instance-scoped install.
+- Floating in-game ICE button, searchable module list, toggle UI and IN DEV states for unfinished modules.
+- Ice native Preloader Core with a custom crosshair module, persistent size/opacity/snap settings and HUD draw commands.
+- Java fallback crosshair if the native Core module is not available.
+- Crosshair HUD editing (drag position, size, opacity and centre snap), plus PvP/Survival/Recording profile save/load for the crosshair settings.
+
+### First-release work still outstanding
+- Complete, reusable Ice module registry with general module configuration and profiles (the in-game menu exists, but only Custom Crosshair is functional).
+- Full HUD editor for arbitrary widgets, not only the crosshair.
+- Live FPS, ping, CPS, keystrokes, armour, durability, potion, coordinates and direction readers/renderers.
+- Toggle sprint/sneak and touch button editor/sensitivity controls.
+- Low fire, low shield and no hurt camera.
+- Particle reducer, FPS limiter and render-distance presets.
+
+### Not yet implemented
+All non-star features in the roadmap remain planned, including replay/media, training/stats, advanced visuals, advanced HUD widgets, server utilities and reliability automation.
+
+### Release gate
+No module is labelled complete just because a menu switch exists. It must have a real Bedrock runtime adapter, persist its settings where applicable, handle enable/disable safely, and pass an in-game test on the supported Minecraft version. The current CI build is a development check and does not replace testing on a physical Android device and multiplayer/singleplayer worlds.
