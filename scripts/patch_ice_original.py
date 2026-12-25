@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Apply the Ice-owned Android home surface to the open game-runtime foundation."""
+"""Apply the Ice-owned Android UI and direct .levipack import flow."""
 from pathlib import Path
 import shutil
 import sys
 
-UPSTREAM_MAIN = Path("app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.java")
-ICE_SOURCE = Path("scripts/ice/IceHomeUi.java")
-ICE_DEST = Path("app/src/main/java/com/iceclient/launcher/ui/IceHomeUi.java")
+MAIN = Path("app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.java")
+SOURCES = {
+    Path("scripts/ice/IceHomeUi.java"): Path("app/src/main/java/com/iceclient/launcher/ui/IceHomeUi.java"),
+    Path("scripts/ice/IceLevipackImporter.java"): Path("app/src/main/java/com/iceclient/launcher/mods/IceLevipackImporter.java"),
+}
 
 def replace_once(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -18,36 +20,107 @@ def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_ice_original.py <Android-project-root>")
     root = Path(sys.argv[1]).resolve()
-    source = Path(__file__).resolve().parent.parent / "scripts" / "ice" / "IceHomeUi.java"
-    destination = root / ICE_DEST
-    activity = root / UPSTREAM_MAIN
-    if not source.is_file() or not activity.is_file():
-        raise RuntimeError("Ice UI source or Android MainActivity is missing")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, destination)
+    repo_root = Path(__file__).resolve().parent.parent
+    for source_rel, destination_rel in SOURCES.items():
+        source = repo_root / source_rel
+        destination = root / destination_rel
+        if not source.is_file():
+            raise RuntimeError(f"Missing Ice source file: {source}")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
 
+    activity = root / MAIN
+    if not activity.is_file():
+        raise RuntimeError(f"Missing Android MainActivity: {activity}")
     text = activity.read_text(encoding="utf-8")
-    import_anchor = "import org.levimc.launcher.ui.activities.BaseActivity;\n"
-    if import_anchor not in text:
-        import_anchor = "import org.levimc.launcher.databinding.ActivityMainBinding;\n"
-    text = replace_once(text, import_anchor, import_anchor + "import com.iceclient.launcher.ui.IceHomeUi;\n",
-                        "Ice-owned home UI import")
-    text = replace_once(text, "        setContentView(binding.getRoot());",
-                        "        setContentView(binding.getRoot());\n        IceHomeUi.install(this);",
-                        "Ice home surface install")
 
-    wrapper_anchor = "    private void launchGame() {"
-    wrappers = """    // Narrow bridge from the Ice-owned UI into the established Bedrock session engine.
+    import_anchor = "import org.levimc.launcher.databinding.ActivityMainBinding;\\n"
+    imports = (
+        import_anchor
+        + "import com.iceclient.launcher.ui.IceHomeUi;\\n"
+        + "import com.iceclient.launcher.mods.IceLevipackImporter;\\n"
+        + "import org.levimc.launcher.core.mods.ModManager;\\n"
+    )
+    text = replace_once(text, import_anchor, imports, "Ice-owned Android feature imports")
+
+    field_anchor = "    private ActivityMainBinding binding;\\n"
+    text = replace_once(
+        text, field_anchor,
+        field_anchor + "    private ActivityResultLauncher<String[]> iceLevipackPicker;\\n",
+        "Ice .levipack picker field"
+    )
+
+    create_anchor = "        super.onCreate(savedInstanceState);\\n        binding = ActivityMainBinding.inflate(getLayoutInflater());"
+    create_replacement = """        super.onCreate(savedInstanceState);
+        iceLevipackPicker = registerForActivityResult(
+                new ActivityResultContracts.OpenDocument(),
+                uri -> {
+                    if (uri == null) return;
+                    try {
+                        getContentResolver().takePersistableUriPermission(
+                                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (SecurityException ignored) {
+                    }
+                    importIceLevipack(uri);
+                }
+        );
+        binding = ActivityMainBinding.inflate(getLayoutInflater());"""
+    text = replace_once(text, create_anchor, create_replacement, "Ice .levipack document picker registration")
+
+    text = replace_once(
+        text,
+        "        setContentView(binding.getRoot());",
+        "        setContentView(binding.getRoot());\\n        IceHomeUi.install(this);",
+        "Ice-owned launcher surface install"
+    )
+
+    wrappers = """    // Ice-owned UI actions. The Bedrock session itself remains behind this narrow adapter.
     public void iceLaunchGame() { launchGame(); }
     public void iceOpenMods() { openModsFullscreen(); }
     public void iceOpenContent() { openContentManagement(); }
     public void iceSelectVersion() { showVersionSelectDialog(); }
     public void iceOpenInstanceSettings() { openInstanceSettings(); }
 
+    public void iceImportLevipack() {
+        if (!isVersionManagerReady()) return;
+        if (iceLevipackPicker == null) {
+            Toast.makeText(this, "The .levipack picker is unavailable.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        iceLevipackPicker.launch(new String[] {
+                "application/zip", "application/octet-stream", "application/x-zip-compressed"
+        });
+    }
+
+    private void importIceLevipack(Uri uri) {
+        GameVersion selected = versionManager == null ? null : versionManager.getSelectedVersion();
+        if (selected == null || selected.modsDir == null) {
+            Toast.makeText(this, "Select a Minecraft instance before importing a mod.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new Thread(() -> {
+            try {
+                IceLevipackImporter.Result result = IceLevipackImporter.importPackage(
+                        getContentResolver(), uri, selected.modsDir, selected.versionCode, getCacheDir());
+                ModManager manager = ModManager.getInstance();
+                manager.setCurrentVersion(selected);
+                manager.refreshMods();
+                runOnUiThread(() -> Toast.makeText(this,
+                        "Installed " + result.name + " " + result.version + " as " + result.id,
+                        Toast.LENGTH_LONG).show());
+            } catch (Exception error) {
+                String reason = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+                runOnUiThread(() -> Toast.makeText(this, "Could not import .levipack: " + reason,
+                        Toast.LENGTH_LONG).show());
+            }
+        }, "IceLevipackImport").start();
+    }
+
 """
-    text = replace_once(text, wrapper_anchor, wrappers + wrapper_anchor, "Ice UI action bridge")
+    text = replace_once(text, "    private void launchGame() {", wrappers + "    private void launchGame() {",
+                        "Ice-owned launcher and package actions")
     activity.write_text(text, encoding="utf-8")
-    print("Installed Ice-owned home UI and narrow game-session action bridge.")
+    print("Installed Ice-owned home UI, direct secure .levipack import, and Bedrock session bridge.")
 
 if __name__ == "__main__":
     main()
