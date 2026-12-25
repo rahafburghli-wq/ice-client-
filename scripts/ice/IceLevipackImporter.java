@@ -360,36 +360,7 @@ public final class IceLevipackImporter {
         if (!file.delete()) file.deleteOnExit();
     }
 }
-).toString());
-    }
-
-    private static int compareVersions(String left, String right) {
-        String[] leftParts = left.split("\\\\.", -1);
-        String[] rightParts = right.split("\\\\.", -1);
-        int count = Math.max(leftParts.length, rightParts.length);
-        for (int i = 0; i < count; i++) {
-            String a = i < leftParts.length ? leftParts[i] : "0";
-            String b = i < rightParts.length ? rightParts[i] : "0";
-            if (!a.matches("\\d+") || !b.matches("\\d+")) return Integer.MIN_VALUE;
-            try {
-                int comparison = Long.compare(Long.parseLong(a), Long.parseLong(b));
-                if (comparison != 0) return comparison;
-            } catch (NumberFormatException error) {
-                return Integer.MIN_VALUE;
-            }
-        }
-        return 0;
-    }
-
-    private static boolean supportsVersion(JSONArray ranges, String current) {
-        if (current == null || current.trim().isEmpty()) return false;
-        String game = current.trim();
-        for (int i = 0; i < ranges.length(); i++) {
-            String declared = ranges.optString(i, "").trim();
-            if (supportsVersion(declared, game)) return true;
-        }
-        return false;
-    }
+).t
 
     private static String sanitizeId(String raw) throws IOException {
         String id = raw == null ? "" : raw.trim();
