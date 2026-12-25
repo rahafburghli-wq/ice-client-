@@ -33,9 +33,9 @@ The ice-original-android branch builds an ARM64 debug APK with GitHub Actions. C
 
 ## Current development scope
 
-The first custom Ice home interface is installed by scripts/patch_ice_original.py. It provides Home, Mods, HUD, Packs, and Settings navigation, launch actions, and direct .levipack import. The importer source is scripts/ice/IceLevipackImporter.java.
+The current source milestone includes Ice-authored Home, Mods, HUD, Packs, and Settings screens; an installed .levipack manager; a defensive Android .levipack importer; an in-game ICE button and searchable module menu; and an Ice native Preloader Core containing the first Custom Crosshair module. Its crosshair settings can be edited and saved into PvP, Survival, and Recording profiles. A Java fallback remains available when the native module cannot yet be reached.
 
-This milestone does not mean the entire feature list is complete. The custom module registry, HUD renderer/editor, gameplay event adapters, render hooks, profiles, media tools, training tools, and reliability automation still need implementation.
+This is still a development build. The wider HUD data readers, sprint/sneak, touch editor, low-fire/low-shield/no-hurt-camera, particle reducer, FPS limiter and render-distance presets are not complete. See FEATURES.md for the exact implementation status; do not treat a visible placeholder switch as a working feature.
 
 ## Requirements and licensing
 
