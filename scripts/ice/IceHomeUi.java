@@ -7,11 +7,14 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.Switch;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.levimc.launcher.ui.activities.MainActivity;
+import org.levimc.launcher.core.mods.Mod;
 
 /**
  * Ice-owned launcher surface.
@@ -150,7 +153,7 @@ public final class IceHomeUi {
         LinearLayout tools = card();
         tools.addView(text("QUICK ACCESS", 10, ACCENT, true));
         addGap(tools, 10);
-        tools.addView(action("MANAGE MODULES", false, v -> host.iceOpenMods()));
+        tools.addView(action("MANAGE MODULES", false, v -> navigate("MODS")));
         addGap(tools, 8);
         tools.addView(action("IMPORT A .LEVIPACK", false, v -> host.iceImportLevipack()));
         page.addView(tools);
@@ -160,22 +163,102 @@ public final class IceHomeUi {
     }
 
     private void showMods() {
-        page.addView(text("MODULES", 11, ACCENT, true));
-        page.addView(text("One place for your game extensions.", 24, TEXT, true));
-        page.addView(text("Ice will have its own searchable module registry, settings and profiles. Android .levipack packages remain supported for third-party native mods.", 13, MUTED, false));
-        addGap(page, 16);
-        LinearLayout c = card();
-        c.addView(text("NATIVE MOD PACKAGES", 10, ACCENT, true));
-        addGap(c, 8);
-        c.addView(text("Import .levipack files built for Android ARM64. Packages are checked for a valid manifest and native entry library before installation.", 13, MUTED, false));
-        addGap(c, 12);
-        c.addView(action("OPEN MOD MANAGER", true, v -> host.iceOpenMods()));
+        page.addView(text("MOD LIBRARY", 11, ACCENT, true));
+        page.addView(text("Your mods. Your instance.", 24, TEXT, true));
+        page.addView(text("Manage native Android .levipack packages installed into the selected Minecraft version. These are separate from Minecraft resource packs.", 13, MUTED, false));
+        addGap(page, 14);
+
+        LinearLayout imports = card();
+        imports.addView(text("IMPORT ANDROID MOD", 10, ACCENT, true));
+        addGap(imports, 6);
+        imports.addView(text("Choose a .levipack built for Android ARM64. Ice validates its manifest, game version and native library before installing.", 12, MUTED, false));
+        addGap(imports, 10);
+        imports.addView(action("IMPORT .LEVIPACK", true, v -> host.iceImportLevipack()));
+        page.addView(imports);
         addGap(page, 12);
-        LinearLayout pending = card();
-        pending.addView(text("ICE MODULE FRAMEWORK", 10, ACCENT, true));
-        addGap(pending, 6);
-        pending.addView(text("Search, category filters, favourites, enable/disable, per-module configuration and profile support are being rebuilt as Ice-owned systems.", 13, MUTED, false));
-        page.addView(pending);
+
+        page.addView(text("INSTALLED MODS", 10, ACCENT, true));
+        EditText search = new EditText(host);
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setTextColor(TEXT);
+        search.setHintTextColor(MUTED);
+        search.setHint("Search installed mods...");
+        search.setPadding(dp(12), 0, dp(12), 0);
+        search.setBackground(round(PANEL, 12));
+        page.addView(search, new LinearLayout.LayoutParams(-1, dp(46)));
+        addGap(page, 8);
+
+        LinearLayout list = new LinearLayout(host);
+        list.setOrientation(LinearLayout.VERTICAL);
+        page.addView(list, new LinearLayout.LayoutParams(-1, -2));
+        Runnable render = () -> renderInstalledMods(list, search.getText().toString());
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { render.run(); }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
+        render.run();
+
+        addGap(page, 12);
+        LinearLayout note = card();
+        note.addView(text("ICE GAME MODULES", 10, ACCENT, true));
+        addGap(note, 6);
+        note.addView(text("The in-game ICE button opens the searchable gameplay module menu and HUD editor. Only modules connected to a real game hook are enabled; unfinished modules are labelled IN DEV.", 12, MUTED, false));
+        page.addView(note);
+    }
+
+    private void renderInstalledMods(LinearLayout target, String query) {
+        target.removeAllViews();
+        List<Mod> installed;
+        try {
+            installed = host.iceGetInstalledMods();
+        } catch (RuntimeException error) {
+            installed = new java.util.ArrayList<>();
+        }
+        String q = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        int shown = 0;
+        for (Mod mod : installed) {
+            String name = mod.getDisplayName() == null ? mod.getId() : mod.getDisplayName();
+            String detail = ((mod.getAuthor() == null || mod.getAuthor().isEmpty()) ? "Unknown author" : mod.getAuthor())
+                    + "  •  " + (mod.getVersion() == null ? "?" : mod.getVersion());
+            if (!name.toLowerCase(java.util.Locale.ROOT).contains(q)
+                    && !mod.getId().toLowerCase(java.util.Locale.ROOT).contains(q)
+                    && !detail.toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
+
+            LinearLayout row = new LinearLayout(host);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            row.setBackground(round(PANEL, 14));
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+            rowLp.bottomMargin = dp(7);
+            target.addView(row, rowLp);
+
+            LinearLayout labels = new LinearLayout(host);
+            labels.setOrientation(LinearLayout.VERTICAL);
+            labels.addView(text(name, 13, TEXT, true));
+            labels.addView(text(detail, 10, MUTED, false));
+            labels.addView(text(mod.getEntryPath(), 9, MUTED, false));
+            row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            Switch enabled = new Switch(host);
+            enabled.setChecked(mod.isEnabled());
+            enabled.setOnCheckedChangeListener((button, value) ->
+                    host.iceSetModEnabled(mod.getId(), value));
+            row.addView(enabled);
+            shown++;
+        }
+        if (shown == 0) {
+            LinearLayout empty = card();
+            empty.addView(text("No installed mods match this search.", 12, MUTED, false));
+            target.addView(empty);
+        }
+    }
+
+    private void navigate(String destination) {
+        activePage = destination;
+        renderPage();
+        renderNav();
     }
 
     private void showHud() {
