@@ -170,3 +170,4 @@ jobs:
               echo "Fatal crash signature detected during launcher startup"
               exit 1
             fi
+# Rebuild the standalone branch after its Android source patcher fix.
