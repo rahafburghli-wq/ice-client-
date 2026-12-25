@@ -175,7 +175,7 @@ public final class IceHomeUi {
         addGap(imports, 6);
         imports.addView(text("Choose a .levipack built for Android ARM64. Ice validates its manifest, game version and native library before installing.", 12, MUTED, false));
         addGap(imports, 10);
-        imports.addView(action("IMPORT .LEVIPACK", true, v -> host.iceImportLevipack()));
+        imports.addView(action("IMPORT .LEVIPACK", true, v -> bridge.iceImportLevipack()));
         page.addView(imports);
         addGap(page, 12);
 
@@ -288,7 +288,7 @@ public final class IceHomeUi {
         mods.addView(text(".levipack  •  .mcmod  •  Android ARM64 .so", 13, TEXT, true));
         mods.addView(text("Open the mod manager to import a native mod package.", 12, MUTED, false));
         addGap(mods, 10);
-        mods.addView(action("IMPORT .LEVIPACK", true, v -> host.iceImportLevipack()));
+        mods.addView(action("IMPORT .LEVIPACK", true, v -> bridge.iceImportLevipack()));
         page.addView(mods);
         addGap(page, 10);
         LinearLayout content = card();
@@ -316,7 +316,7 @@ public final class IceHomeUi {
         instance.addView(text("GAME INSTANCE", 10, ACCENT, true));
         instance.addView(text("Choose the installed Bedrock version to launch.", 12, MUTED, false));
         addGap(instance, 10);
-        instance.addView(action("SELECT VERSION", false, v -> host.iceSelectVersion()));
+        instance.addView(action("SELECT VERSION", false, v -> bridge.iceSelectVersion()));
         addGap(instance, 8);
         instance.addView(text("Advanced instance options are being rebuilt for Ice.", 11, MUTED, false));
         page.addView(instance);
