@@ -77,6 +77,21 @@ def patch_provider(root: Path) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def patch_minecraft_activity(root: Path) -> None:
+    path = root / "app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftActivity.kt"
+    text = path.read_text(encoding="utf-8")
+    anchor = """    private fun startInbuiltModServices() {
+        overlayManager = InbuiltOverlayManager(this)
+        overlayManager?.showEnabledOverlays()
+    }"""
+    replacement = """    private fun startInbuiltModServices() {
+        overlayManager = InbuiltOverlayManager(this)
+        overlayManager?.showEnabledOverlays()
+        org.levimc.launcher.core.mods.inbuilt.overlay.IceCrosshairOverlay.restore(this)
+    }"""
+    path.write_text(replace_once(text, anchor, replacement, "Minecraft game-session module restore"), encoding="utf-8")
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_ice_modules.py <LeviLauncher-source-directory>")
@@ -90,6 +105,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to overwrite unexpected upstream file: {destination}")
     shutil.copyfile(source, destination)
     patch_provider(root)
+    patch_minecraft_activity(root)
     print("Installed Ice Client Custom Crosshair module into the in-game module registry.")
 
 
