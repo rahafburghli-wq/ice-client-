@@ -311,7 +311,7 @@ inline uintptr_t pl_resolve_signature(const char *signature, const char *moduleN
     activity = replace_once(
         activity, game_load,
         game_load + '''
-            IceNativeModLoader.loadAndEnable(selectedLaunchVersion)''',
+            IceNativeModLoader.loadAndEnable(this, selectedLaunchVersion)''',
         "native mod load before Minecraft initialization"
     )
     activity = replace_once(
@@ -389,10 +389,16 @@ public final class IceNativeModLoader {
 
     private IceNativeModLoader() {}
 
-    public static synchronized int loadAndEnable(GameVersion version) {
-        if (enabledInProcess || version == null || version.modsDir == null) return loadedCount;
+    public static synchronized int loadAndEnable(Context context, GameVersion version) {
+        if (enabledInProcess || context == null || version == null || version.modsDir == null) return loadedCount;
         File modsDir = version.modsDir;
         if (!modsDir.isDirectory()) return 0;
+
+        File cacheRoot = new File(context.getCodeCacheDir(), "ice_native_mods");
+        if (!cacheRoot.exists() && !cacheRoot.mkdirs()) {
+            Log.e(TAG, "Could not create private native-mod cache: " + cacheRoot);
+            return 0;
+        }
 
         int loaded = 0;
         File[] folders = modsDir.listFiles(File::isDirectory);
@@ -424,11 +430,22 @@ public final class IceNativeModLoader {
                     Log.w(TAG, "Skipping " + modName + ": entry is not an Android ARM64 ELF library");
                     continue;
                 }
-                if (!library.canRead()) library.setReadable(true, true);
-                if (library.canWrite()) library.setReadOnly();
+
+                // Shared storage is commonly mounted noexec on Android. Stage the
+                // entire package into the app-private code cache before dlopen.
+                File cachedRoot = new File(cacheRoot, modName);
+                deleteRecursively(cachedRoot);
+                copyRecursively(modRoot, cachedRoot);
+                File cachedLibrary = childFile(cachedRoot, entry);
+                if (!cachedLibrary.isFile() || !isArm64Elf(cachedLibrary)) {
+                    Log.w(TAG, "Skipping " + modName + ": private cache copy failed validation");
+                    continue;
+                }
+                if (!cachedLibrary.canRead()) cachedLibrary.setReadable(true, true);
+                if (cachedLibrary.canWrite()) cachedLibrary.setReadOnly();
 
                 boolean ok = ModManager.nativeLoadMod(
-                        library.getAbsolutePath(),
+                        cachedLibrary.getAbsolutePath(),
                         modRoot.getAbsolutePath(),
                         new Mod()
                 );
