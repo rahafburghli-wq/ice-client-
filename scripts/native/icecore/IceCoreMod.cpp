@@ -231,10 +231,16 @@ private:
                 else if (key == "opacity") config.crosshairOpacity = parseInt(value, config.crosshairOpacity);
                 else if (key == "snap") config.snapToCenter = parseBool(value, config.snapToCenter);
                 else if (key == "crosshairX") {
-                    config.crosshairX = parseFloat(value, config.crosshairX);
+                    const auto surface = pl::modmenu::getHudSurfaceSize();
+                    const float editorX = parseFloat(value, 0.0f);
+                    if (surface.width > 0.0f) config.crosshairX = std::clamp(
+                            (editorX + static_cast<float>(config.crosshairSize)) / surface.width, 0.0f, 1.0f);
                     config.snapToCenter = false;
                 } else if (key == "crosshairY") {
-                    config.crosshairY = parseFloat(value, config.crosshairY);
+                    const auto surface = pl::modmenu::getHudSurfaceSize();
+                    const float editorY = parseFloat(value, 0.0f);
+                    if (surface.height > 0.0f) config.crosshairY = std::clamp(
+                            (editorY + static_cast<float>(config.crosshairSize)) / surface.height, 0.0f, 1.0f);
                     config.snapToCenter = false;
                 } else return;
                 normalize(config);
