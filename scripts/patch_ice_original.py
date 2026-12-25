@@ -226,6 +226,19 @@ def main() -> None:
     text = replace_once(text, "    private void launchGame() {", wrappers + "    private void launchGame() {",
                         "Ice-owned launcher and package actions")
 
+    splash = root / "app/src/main/java/org/levimc/launcher/ui/activities/SplashActivity.java"
+    if not splash.is_file():
+        raise RuntimeError(f"Missing Android splash activity: {splash}")
+    splash_text = splash.read_text(encoding="utf-8")
+    splash_text = replace_once(
+        splash_text,
+        "        binding.tvVersion.setText(getString(R.string.splash_version, BuildConfig.VERSION_NAME));",
+        "        binding.imgLeaf.setImageResource(R.drawable.ic_ice_logo);\\n"
+        + "        binding.tvVersion.setText(\\"ICE CLIENT  •  ANDROID\\");",
+        "Ice splash logo and title"
+    )
+    splash.write_text(splash_text, encoding="utf-8")
+
     minecraft = root / "app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftActivity.kt"
     if not minecraft.is_file():
         raise RuntimeError(f"Missing Bedrock game activity: {minecraft}")
