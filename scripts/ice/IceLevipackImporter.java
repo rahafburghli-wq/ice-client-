@@ -338,30 +338,6 @@ public final class IceLevipackImporter {
         }
     }
 
-    private static boolean isArm64Elf(File file) throws IOException {
-        try (FileInputStream in = new FileInputStream(file)) {
-            byte[] header = new byte[20];
-            int offset = 0;
-            while (offset < header.length) {
-                int read = in.read(header, offset, header.length - offset);
-                if (read < 0) return false;
-                offset += read;
-            }
-            return header[0] == 0x7f && header[1] == 'E' && header[2] == 'L' && header[3] == 'F'
-                    && header[4] == 2 && header[5] == 1
-                    && (header[18] & 0xff) == 183 && (header[19] & 0xff) == 0;
-        }
-    }
-
-    private static void deleteRecursively(File file) {
-        if (file == null || !file.exists()) return;
-        File[] children = file.listFiles();
-        if (children != null) for (File child : children) deleteRecursively(child);
-        if (!file.delete()) file.deleteOnExit();
-    }
-}
-).t
-
     private static String sanitizeId(String raw) throws IOException {
         String id = raw == null ? "" : raw.trim();
         if (id.isEmpty() || id.length() > 80 || !id.matches("[A-Za-z0-9._-]+")
