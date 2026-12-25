@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout Ice build scripts
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Checkout pinned Xelo Android client base
         uses: actions/checkout@v4
@@ -24,7 +26,7 @@ jobs:
           ref: a810750f22bd11f5b02c5ec1ca0cd4fe852443cd
           path: xelo
           submodules: recursive
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -63,7 +65,8 @@ jobs:
           echo "Upstream commit: a810750f22bd11f5b02c5ec1ca0cd4fe852443cd" >> xelo/ICE_BUILD_ORIGIN.txt
           echo "Ice modification date: 2026-12-25" >> xelo/ICE_BUILD_ORIGIN.txt
           find xelo -type d -name build -prune -exec rm -rf {} +
-          zip -qr dist/IceClient-Corresponding-Source.zip xelo             -x 'xelo/.git/*' 'xelo/**/.git/*' 'xelo/.gradle/*' 'xelo/**/.gradle/*'
+          zip -qr dist/IceClient-Corresponding-Source.zip xelo \
+            -x 'xelo/.git/*' 'xelo/**/.git/*' 'xelo/.gradle/*' 'xelo/**/.gradle/*'
 
       - name: Upload Ice Android APK
         uses: actions/upload-artifact@v4
