@@ -134,8 +134,11 @@ def patch_branding(root: Path) -> None:
 """, encoding="utf-8")
     icon = res / "mipmap-anydpi-v26/ic_launcher.xml"
     data = replace_once(icon.read_text(encoding="utf-8"),
-                        "@drawable/ic_leaf_logo", "@drawable/ic_ice_logo",
+                        'android:drawable="@drawable/ic_leaf_logo"',
+                        'android:drawable="@drawable/ic_ice_logo"',
                         "launcher icon foreground")
+    data = replace_once(data, "@drawable/ic_leaf_logo_mono",
+                        "@drawable/ic_ice_logo", "launcher monochrome icon")
     icon.write_text(data, encoding="utf-8")
 
 
