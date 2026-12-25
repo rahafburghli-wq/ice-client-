@@ -322,13 +322,15 @@ public final class IceClientOverlay {
 
         int size = prefs.getInt("crosshair_size", 18);
         int opacity = prefs.getInt("crosshair_opacity", 95);
-        panel.addView(label("SIZE  " + size + " dp", 11, ACCENT, true));
+        TextView sizeLabel = label("SIZE  " + size + " dp", 11, ACCENT, true);
+        panel.addView(sizeLabel);
         SeekBar sizeBar = new SeekBar(activity);
         sizeBar.setMax(32);
         sizeBar.setProgress(size - 8);
         panel.addView(sizeBar);
         addGap(panel, 8);
-        panel.addView(label("OPACITY  " + opacity + "%", 11, ACCENT, true));
+        TextView opacityLabel = label("OPACITY  " + opacity + "%", 11, ACCENT, true);
+        panel.addView(opacityLabel);
         SeekBar opacityBar = new SeekBar(activity);
         opacityBar.setMax(95);
         opacityBar.setProgress(opacity - 5);
@@ -349,7 +351,7 @@ public final class IceClientOverlay {
                 prefs.edit().putInt("crosshair_size", value).apply();
                 syncNativeCrosshairSettings();
                 crosshair.invalidate();
-                ((TextView) panel.getChildAt(2)).setText("SIZE  " + value + " dp");
+                sizeLabel.setText("SIZE  " + value + " dp");
             }
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
@@ -360,7 +362,7 @@ public final class IceClientOverlay {
                 prefs.edit().putInt("crosshair_opacity", value).apply();
                 syncNativeCrosshairSettings();
                 crosshair.invalidate();
-                ((TextView) panel.getChildAt(4)).setText("OPACITY  " + value + "%");
+                opacityLabel.setText("OPACITY  " + value + "%");
             }
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
