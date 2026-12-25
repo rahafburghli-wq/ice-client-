@@ -892,7 +892,7 @@ public final class LeviMcActivity extends AppCompatActivity {
         GameVersion version = selectedVersion();
         String versionText = version == null ? "No Minecraft instance selected"
                 : "Minecraft " + version.versionCode;
-        status.setText(versionText + "  ·  Android ARM64\nShowing client-side catalogue results for the selected game version. In LeviMC's Platform filter, select android-arm64. Import the downloaded .levipack / .mcmod here; Windows .dll / LeviLamina mods cannot run on Android.");
+        status.setText(versionText + "  ·  Android ARM64\nShowing client-side catalogue results for the selected game version. Before downloading, verify the package's lip.toml includes a client entry for platform android-arm64. The website's Platform filter is for loader ecosystems, not Android CPU architecture. Windows .dll / LeviLamina builds cannot run on Android.");
     }
 
     private GameVersion selectedVersion() {
@@ -901,8 +901,7 @@ public final class LeviMcActivity extends AppCompatActivity {
 
     private String buildCatalogUrl() {
         android.net.Uri.Builder builder = android.net.Uri.parse(CATALOG_URL).buildUpon()
-                .appendQueryParameter("env", "client")
-                .appendQueryParameter("platform", "android-arm64");
+                .appendQueryParameter("env", "client");
         GameVersion version = selectedVersion();
         if (version != null && version.versionCode != null
                 && version.versionCode.matches("[0-9A-Za-z._+\\-]{1,64}")) {
