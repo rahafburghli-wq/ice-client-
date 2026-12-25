@@ -107,6 +107,10 @@ public final class IceCrosshairOverlay extends View {
         if (current != null) current.refreshFromPreferences();
     }
 
+    public static void restore(Activity activity) {
+        if (isEnabled(activity)) setEnabled(activity, true);
+    }
+
     public static boolean isEnabled(Activity activity) {
         return activity != null && activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
                 .getBoolean(KEY_ENABLED, false);
