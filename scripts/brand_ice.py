@@ -130,6 +130,97 @@ def main() -> None:
     modules = replace_once(modules, old_click, new_click, "LeviMC module navigation")
     modules_file.write_text(modules, encoding="utf-8")
 
+    # Add a search field to the existing in-game mod menu. The upstream adapter
+    # already provides the toggle controls; this adds filtering within each tab.
+    menu_layout_file = root / "app" / "src" / "main" / "res" / "layout" / "dialog_mod_menu.xml"
+    menu_dialog_file = root / "app" / "src" / "main" / "java" / "com" / "origin" / "launcher" / "dialogs" / "ModMenuDialog.java"
+    if not menu_layout_file.is_file() or not menu_dialog_file.is_file():
+        raise RuntimeError("Expected in-game mod menu sources were not found")
+    menu_layout = menu_layout_file.read_text(encoding="utf-8")
+    recycler_marker = '''            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/mod_recycler_view"'''
+    search_view = '''            <EditText
+                android:id="@+id/mod_menu_search"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/recycler_stroke"
+                android:hint="Search modules"
+                android:inputType="text"
+                android:singleLine="true"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:textColor="@color/onSurface"
+                android:textColorHint="@color/onSurfaceVariant"
+                android:textSize="13sp" />
+
+'''
+    if "mod_menu_search" not in menu_layout:
+        menu_layout = replace_once(menu_layout, recycler_marker, search_view + recycler_marker,
+                                   "in-game menu search field")
+    menu_layout_file.write_text(menu_layout, encoding="utf-8")
+
+    menu_dialog = menu_dialog_file.read_text(encoding="utf-8")
+    if "mod_menu_search" not in menu_dialog:
+        menu_dialog = replace_once(
+            menu_dialog,
+            "import android.view.Window;",
+            "import android.view.Window;\nimport android.text.Editable;\nimport android.text.TextWatcher;\nimport android.widget.EditText;",
+            "mod menu search imports"
+        )
+        menu_dialog = replace_once(
+            menu_dialog,
+            "import java.util.List;",
+            "import java.util.List;\nimport java.util.Locale;",
+            "mod menu locale import"
+        )
+        menu_dialog = replace_once(
+            menu_dialog,
+            "    private List<ModMenuAdapter.ModEntry> qolMods;",
+            "    private List<ModMenuAdapter.ModEntry> qolMods;\n    private List<ModMenuAdapter.ModEntry> activeTabMods;\n    private EditText searchInput;",
+            "mod menu search state"
+        )
+        menu_dialog = replace_once(
+            menu_dialog,
+            "        recyclerView.setAdapter(new ModMenuAdapter(utilityMods, modManager));",
+            """        searchInput = dialog.findViewById(R.id.mod_menu_search);
+        activeTabMods = utilityMods;
+        recyclerView.setAdapter(new ModMenuAdapter(utilityMods, modManager));
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updateSearchResults();
+            }
+            @Override public void afterTextChanged(Editable editable) {}
+        });""",
+            "mod menu search listener"
+        )
+        menu_dialog = replace_once(
+            menu_dialog,
+            "                recyclerView.setAdapter(new ModMenuAdapter(tabData.get(index), modManager));",
+            "                activeTabMods = tabData.get(index);\n                updateSearchResults();",
+            "mod menu tab search refresh"
+        )
+        method_marker = "    private void applyTabColors(LinearLayout tab, int textColor, boolean selected) {"
+        search_method = """    private void updateSearchResults() {
+        if (recyclerView == null || activeTabMods == null) return;
+        String query = searchInput == null ? "" : searchInput.getText().toString().trim().toLowerCase(Locale.ROOT);
+        List<ModMenuAdapter.ModEntry> filtered = new ArrayList<>();
+        for (ModMenuAdapter.ModEntry entry : activeTabMods) {
+            if (query.isEmpty()
+                    || entry.modName.toLowerCase(Locale.ROOT).contains(query)
+                    || entry.modId.toLowerCase(Locale.ROOT).contains(query)) {
+                filtered.add(entry);
+            }
+        }
+        recyclerView.setAdapter(new ModMenuAdapter(filtered, modManager));
+    }
+
+"""
+        menu_dialog = replace_once(menu_dialog, method_marker, search_method + method_marker,
+                                   "mod menu search method")
+    menu_dialog_file.write_text(menu_dialog, encoding="utf-8")
+
     patch_xml_activity(manifest_file)
 
     # The original Xelo submodule uses an older loader API. Keep the project
