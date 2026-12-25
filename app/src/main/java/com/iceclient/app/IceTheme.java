@@ -1,6 +1,5 @@
 package com.iceclient.app;
 
-import android.graphics.Color;
 import java.util.Arrays;
 import java.util.List;
 
@@ -15,15 +14,15 @@ public final class IceTheme {
                      String raised, String text, String muted, String accent,
                      String accentSoft, String stroke, boolean glass) {
         this.name = name;
-        this.backgroundTop = Color.parseColor(top);
-        this.backgroundBottom = Color.parseColor(bottom);
-        this.surface = Color.parseColor(surface);
-        this.raisedSurface = Color.parseColor(raised);
-        this.text = Color.parseColor(text);
-        this.muted = Color.parseColor(muted);
-        this.accent = Color.parseColor(accent);
-        this.accentSoft = Color.parseColor(accentSoft);
-        this.stroke = Color.parseColor(stroke);
+        this.backgroundTop = parseHexColor(top);
+        this.backgroundBottom = parseHexColor(bottom);
+        this.surface = parseHexColor(surface);
+        this.raisedSurface = parseHexColor(raised);
+        this.text = parseHexColor(text);
+        this.muted = parseHexColor(muted);
+        this.accent = parseHexColor(accent);
+        this.accentSoft = parseHexColor(accentSoft);
+        this.stroke = parseHexColor(stroke);
         this.glass = glass;
     }
 
@@ -52,6 +51,18 @@ public final class IceTheme {
         glass("Liquid Glass", "#0C1B2C", "#080D17", "#3AFFFFFF", "#50DDF7FF", "#F3FBFF", "#AFC5D7", "#9BEAFF", "#356378", "#70E8F9FF"),
         theme("Crimson", "#260810", "#0D0508", "#35101A", "#4A1523", "#FFF3F5", "#D1A6AF", "#FF315A", "#64182B", "#84263D")
     );
+
+
+    private static int parseHexColor(String value) {
+        if (value == null || !value.startsWith("#")) {
+            throw new IllegalArgumentException("Invalid colour: " + value);
+        }
+        String hex = value.substring(1);
+        long parsed = Long.parseLong(hex, 16);
+        if (hex.length() == 6) return (int) (0xFF000000L | parsed);
+        if (hex.length() == 8) return (int) parsed;
+        throw new IllegalArgumentException("Expected RRGGBB or AARRGGBB: " + value);
+    }
 
     public static IceTheme find(String name) {
         for (IceTheme preset : PRESETS) {
