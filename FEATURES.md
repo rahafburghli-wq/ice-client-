@@ -91,7 +91,9 @@
 This is the complete requested roadmap. A ★ means required for the first public release; it does not mean already completed.
 
 ### Implemented in the current source (build/device verification still required)
-- Ice-authored Home, Mods, HUD, Packs and Settings navigation.
+- Ice-authored Home, Mods, HUD, Packs, Theme Studio and Settings navigation.
+- Seven persistent theme presets (Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald and Netherite) with local UI preview; custom theme creation is still not implemented.
+- IceHomeUi is decoupled from the inherited launcher Activity and mod model via the IceLauncherHost interface and IceModInfo view model; the current Activity itself is still inherited and is not yet a fully standalone launcher.
 - Ice-owned installed-mod list with search and per-mod enable/disable for the selected Bedrock instance.
 - Android .levipack document picker/importer with archive path checks, manifest/version checks, ARM64 ELF validation, staging and instance-scoped install.
 - Floating in-game ICE button, searchable module list, toggle UI and IN DEV states for unfinished modules.
