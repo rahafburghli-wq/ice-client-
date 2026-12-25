@@ -1,6 +1,7 @@
 package com.iceclient.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -8,30 +9,41 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import android.widget.Button;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Original Ice Android shell. It deliberately has no LeviLauncher imports,
- * resources, inherited Activity, or bundled launcher runtime.
+ * Ice-owned landscape client shell. The Bedrock runtime is intentionally
+ * separate; this Activity contains no third-party launcher classes or code.
  */
 public final class MainActivity extends Activity {
     private static final String PREFS = "ice_cleanroom_preferences";
     private static final String KEY_THEME = "theme";
     private static final String KEY_PAGE = "last_page";
+    private static final String KEY_HAPTICS = "ui_haptics";
+    private static final String KEY_KEEP_AWAKE = "keep_awake";
     private static final String[] PAGES = {"HOME", "MODULES", "THEMES", "SETTINGS"};
+
     private SharedPreferences prefs;
     private IceTheme theme;
-    private LinearLayout root, content, navigation;
+    private LinearLayout content;
     private String page = "HOME";
+    private String selectedCategory = "All";
+    private String moduleQuery = "";
+    private TextView moduleCountLabel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,7 +52,14 @@ public final class MainActivity extends Activity {
         theme = IceTheme.find(prefs.getString(KEY_THEME, "Liquid Glass"));
         page = prefs.getString(KEY_PAGE, "HOME");
         if (!isKnownPage(page)) page = "HOME";
+        applyKeepAwake();
         render();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (prefs != null) applyKeepAwake();
     }
 
     private boolean isKnownPage(String value) {
@@ -54,30 +73,43 @@ public final class MainActivity extends Activity {
         frame.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{theme.backgroundTop, theme.backgroundBottom}));
 
-        View glowA = glow(theme.accent, 210);
-        FrameLayout.LayoutParams glowALp = new FrameLayout.LayoutParams(dp(230), dp(230), Gravity.TOP | Gravity.END);
-        glowALp.setMargins(0, dp(18), dp(-95), 0);
+        View glowA = glow(theme.accent, 52);
+        FrameLayout.LayoutParams glowALp = new FrameLayout.LayoutParams(dp(250), dp(250), Gravity.TOP | Gravity.END);
+        glowALp.setMargins(0, dp(-115), dp(-100), 0);
         frame.addView(glowA, glowALp);
-        View glowB = glow(theme.accentSoft, 180);
-        FrameLayout.LayoutParams glowBLp = new FrameLayout.LayoutParams(dp(190), dp(190), Gravity.BOTTOM | Gravity.START);
-        glowBLp.setMargins(dp(-90), 0, 0, dp(105));
+        View glowB = glow(theme.accentSoft, 38);
+        FrameLayout.LayoutParams glowBLp = new FrameLayout.LayoutParams(dp(210), dp(210), Gravity.BOTTOM | Gravity.START);
+        glowBLp.setMargins(dp(-100), 0, 0, dp(-100));
         frame.addView(glowB, glowBLp);
 
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(12), dp(18), dp(12));
-        frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(buildHeader(), new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.HORIZONTAL);
+        shell.setPadding(dp(10), dp(8), dp(10), dp(8));
+        frame.addView(shell, new FrameLayout.LayoutParams(-1, -1));
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        scroll.setPadding(0, dp(14), 0, dp(12));
+        shell.addView(buildNavigationRail(), new LinearLayout.LayoutParams(dp(70), -1));
+        View divider = new View(this);
+        divider.setBackgroundColor(theme.stroke);
+        LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(dp(1), -1);
+        dividerLp.setMargins(dp(8), dp(3), dp(10), dp(3));
+        shell.addView(divider, dividerLp);
+
+        LinearLayout main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.VERTICAL);
+        shell.addView(main, new LinearLayout.LayoutParams(0, -1, 1f));
+
+        main.addView(buildHeader(), new LinearLayout.LayoutParams(-1, dp(42)));
+
+        ScrollView scroller = new ScrollView(this);
+        scroller.setFillViewport(false);
+        scroller.setClipToPadding(false);
+        scroller.setVerticalScrollBarEnabled(false);
+        scroller.setPadding(dp(1), dp(7), dp(2), dp(4));
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        root.addView(buildNavigation(), new LinearLayout.LayoutParams(-1, dp(54)));
+        scroller.addView(content, new ScrollView.LayoutParams(-1, -2));
+        main.addView(scroller, new LinearLayout.LayoutParams(-1, 0, 1f));
+
         setContentView(frame);
         renderPage();
     }
@@ -94,8 +126,16 @@ public final class MainActivity extends Activity {
         window.getDecorView().setSystemUiVisibility(0);
     }
 
+    private void applyKeepAwake() {
+        if (prefs.getBoolean(KEY_KEEP_AWAKE, false)) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
     private View glow(int color, int alpha) {
-        int c = (alpha << 24) | (color & 0x00FFFFFF);
+        int c = ((alpha & 0xFF) << 24) | (color & 0x00FFFFFF);
         GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{c, 0x00000000});
         drawable.setShape(GradientDrawable.OVAL);
@@ -104,46 +144,98 @@ public final class MainActivity extends Activity {
         return view;
     }
 
-    private View buildHeader() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout brand = new LinearLayout(this);
-        brand.setOrientation(LinearLayout.VERTICAL);
-        TextView title = label("ICE", 25, theme.text, true);
-        title.setLetterSpacing(0.18f);
-        TextView subtitle = label("ANDROID BEDROCK CLIENT", 9, theme.muted, true);
-        subtitle.setLetterSpacing(0.16f);
-        brand.addView(title);
-        brand.addView(subtitle);
-        row.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView chip = label("CLEAN ROOM  •  ALPHA", 9, theme.accent, true);
-        chip.setPadding(dp(11), dp(9), dp(11), dp(9));
-        chip.setBackground(panel(theme.accentSoft, theme.stroke, 30));
-        row.addView(chip);
-        return row;
-    }
+    private View buildNavigationRail() {
+        LinearLayout rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        rail.setPadding(dp(4), dp(5), dp(4), dp(5));
+        rail.setBackground(panel(theme.surface, theme.stroke, 20));
 
-    private View buildNavigation() {
-        navigation = new LinearLayout(this);
-        navigation.setOrientation(LinearLayout.HORIZONTAL);
-        navigation.setGravity(Gravity.CENTER);
-        navigation.setPadding(dp(5), dp(5), dp(5), dp(5));
-        navigation.setBackground(panel(theme.surface, theme.stroke, 22));
+        TextView logo = label("I", 23, theme.accent, true);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(panel(theme.accentSoft, theme.stroke, 14));
+        rail.addView(logo, new LinearLayout.LayoutParams(dp(40), dp(38)));
+
+        TextView brand = label("ICE", 9, theme.text, true);
+        brand.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, dp(20));
+        brandLp.topMargin = dp(2);
+        rail.addView(brand, brandLp);
+
+        View gap = new View(this);
+        rail.addView(gap, new LinearLayout.LayoutParams(1, dp(7)));
+
         for (String item : PAGES) {
-            TextView tab = label(item.equals("MODULES") ? "MODS" : item, 9,
-                    item.equals(page) ? theme.backgroundBottom : theme.muted, true);
-            tab.setGravity(Gravity.CENTER);
-            tab.setBackground(item.equals(page) ? panel(theme.accent, theme.accent, 16) :
-                    panel(Color.TRANSPARENT, Color.TRANSPARENT, 16));
-            navigation.addView(tab, new LinearLayout.LayoutParams(0, -1, 1f));
-            tab.setOnClickListener(v -> {
+            TextView nav = label(navLabel(item), 8, item.equals(page) ? theme.backgroundBottom : theme.muted, true);
+            nav.setGravity(Gravity.CENTER);
+            nav.setLineSpacing(0, 0.95f);
+            nav.setPadding(dp(1), 0, dp(1), 0);
+            nav.setBackground(item.equals(page) ? panel(theme.accent, theme.accent, 11)
+                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 11));
+            LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(27));
+            navLp.topMargin = dp(4);
+            rail.addView(nav, navLp);
+            nav.setOnClickListener(v -> {
+                haptic(v);
                 page = item;
                 prefs.edit().putString(KEY_PAGE, page).apply();
                 render();
             });
         }
-        return navigation;
+
+        View spacer = new View(this);
+        rail.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
+        TextView version = label("0.2", 8, theme.muted, true);
+        version.setGravity(Gravity.CENTER);
+        rail.addView(version, new LinearLayout.LayoutParams(-1, dp(20)));
+        return rail;
+    }
+
+    private String navLabel(String item) {
+        switch (item) {
+            case "MODULES": return "MODULES";
+            case "THEMES": return "THEMES";
+            case "SETTINGS": return "SETTINGS";
+            default: return "HOME";
+        }
+    }
+
+    private View buildHeader() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout titleBlock = new LinearLayout(this);
+        titleBlock.setOrientation(LinearLayout.VERTICAL);
+        String title;
+        String subtitle;
+        switch (page) {
+            case "MODULES":
+                title = "Module library";
+                subtitle = "Browse every planned Ice module";
+                break;
+            case "THEMES":
+                title = "Theme studio";
+                subtitle = "Your selected theme styles the whole client";
+                break;
+            case "SETTINGS":
+                title = "Settings";
+                subtitle = "App preferences and client status";
+                break;
+            default:
+                title = "Welcome to Ice";
+                subtitle = "An original Android Bedrock client";
+                break;
+        }
+        titleBlock.addView(label(title, 17, theme.text, true));
+        titleBlock.addView(label(subtitle, 8, theme.muted, false));
+        row.addView(titleBlock, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView themeChip = label(theme.name.toUpperCase(Locale.ROOT), 8, theme.accent, true);
+        themeChip.setPadding(dp(10), dp(7), dp(10), dp(7));
+        themeChip.setBackground(panel(theme.accentSoft, theme.stroke, 20));
+        row.addView(themeChip);
+        return row;
     }
 
     private void renderPage() {
@@ -157,172 +249,332 @@ public final class MainActivity extends Activity {
     }
 
     private void renderHome() {
-        TextView eyebrow = label("BUILT DIFFERENT. BUILT FROM ZERO.", 10, theme.accent, true);
-        eyebrow.setLetterSpacing(0.13f);
-        add(eyebrow, 0, dp(8), 0, dp(12));
+        LinearLayout heroRow = new LinearLayout(this);
+        heroRow.setOrientation(LinearLayout.HORIZONTAL);
 
         LinearLayout hero = card();
-        TextView heading = label("Meet your new\nBedrock client.", 29, theme.text, true);
-        heading.setLineSpacing(dp(2), 1f);
-        hero.addView(heading);
-        TextView detail = label("A fresh Ice identity, its own interface, and a theme system designed for mobile.", 13, theme.muted, false);
-        detail.setLineSpacing(dp(3), 1f);
-        addTo(hero, detail, dp(12), 0, 0, 0);
-        TextView status = label("GAME RUNTIME NOT CONNECTED YET", 9, theme.accent, true);
-        status.setPadding(dp(10), dp(9), dp(10), dp(9));
-        status.setBackground(panel(theme.accentSoft, theme.stroke, 12));
-        addTo(hero, status, 0, dp(18), 0, 0);
-        Button launch = actionButton("GAME RUNTIME NOT READY", false);
-        addTo(hero, launch, 0, dp(14), 0, 0);
-        launch.setOnClickListener(v -> Toast.makeText(this,
-                "The original Ice Bedrock runtime has not been implemented yet.", Toast.LENGTH_LONG).show());
-        add(hero, 0, 0, 0, dp(14));
+        addTo(hero, label("BUILT DIFFERENT. BUILT FROM ZERO.", 9, theme.accent, true), 0, 0, 0, dp(6));
+        addTo(hero, label("Your Bedrock client.\nYour rules. Your style.", 23, theme.text, true), 0, 0, 0, dp(8));
+        addTo(hero, label("Clean-room Android shell with its own design system, module catalogue and future Ice runtime.", 10, theme.muted, false), 0, 0, 0, dp(10));
+        LinearLayout status = new LinearLayout(this);
+        status.setOrientation(LinearLayout.HORIZONTAL);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        status.setPadding(dp(9), dp(7), dp(9), dp(7));
+        status.setBackground(panel(theme.accentSoft, theme.stroke, 11));
+        addTo(status, label("BEDROCK ENGINE", 8, theme.accent, true), 0, 0, dp(7), 0);
+        status.addView(label("NOT CONNECTED", 8, theme.text, true));
+        addTo(hero, status, 0, 0, 0, dp(8));
+        addTo(hero, smallAction("RUNTIME NOT READY", false), 0, 0, 0, 0);
 
+        LinearLayout featureColumn = new LinearLayout(this);
+        featureColumn.setOrientation(LinearLayout.VERTICAL);
         LinearLayout themeCard = card();
-        rowTitle(themeCard, "YOUR CURRENT THEME", theme.name.toUpperCase(Locale.ROOT));
-        TextView themeDescription = label(theme.glass
-                ? "Layered frosted panels, translucent surfaces and cool atmospheric highlights."
-                : "A dedicated colour palette applied across the entire Ice interface.", 12, theme.muted, false);
-        addTo(themeCard, themeDescription, 0, dp(10), 0, 0);
-        Button change = actionButton("OPEN THEME STUDIO", true);
-        addTo(themeCard, change, 0, dp(14), 0, 0);
-        change.setOnClickListener(v -> {
-            page = "THEMES";
-            prefs.edit().putString(KEY_PAGE, page).apply();
-            render();
-        });
-        add(themeCard, 0, 0, 0, dp(14));
+        rowTitle(themeCard, "ACTIVE THEME", theme.name.toUpperCase(Locale.ROOT));
+        addTo(themeCard, label(theme.glass
+                ? "Translucent glass layers, soft strokes and cool ambient light."
+                : "A consistent palette across navigation, cards, controls and module screens.", 9, theme.muted, false), 0, dp(6), 0, dp(8));
+        addTo(themeCard, smallAction("OPEN THEME STUDIO", true), 0, 0, 0, 0);
+        themeCard.setOnClickListener(v -> changePage("THEMES"));
 
-        LinearLayout architecture = card();
-        rowTitle(architecture, "PROJECT STATUS", "CLEAN ROOM");
-        addTo(architecture, label("No LeviLauncher Activity, UI classes, resources or launcher runtime are included in this app module.", 12, theme.muted, false), 0, dp(10), 0, 0);
-        add(architecture, 0, 0, 0, dp(12));
+        LinearLayout catalogueCard = card();
+        rowTitle(catalogueCard, "MODULE CATALOGUE", String.valueOf(IceModuleCatalog.ALL.size()));
+        addTo(catalogueCard, label("Organized categories, searchable entries and clear runtime status.", 9, theme.muted, false), 0, dp(6), 0, dp(8));
+        addTo(catalogueCard, smallAction("BROWSE MODULES", true), 0, 0, 0, 0);
+        catalogueCard.setOnClickListener(v -> changePage("MODULES"));
+
+        featureColumn.addView(themeCard, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout.LayoutParams catLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        catLp.topMargin = dp(7);
+        featureColumn.addView(catalogueCard, catLp);
+
+        heroRow.addView(hero, new LinearLayout.LayoutParams(0, -1, 1.15f));
+        LinearLayout.LayoutParams featureLp = new LinearLayout.LayoutParams(0, -1, 0.85f);
+        featureLp.leftMargin = dp(8);
+        heroRow.addView(featureColumn, featureLp);
+        add(heroRow, 0, 0, 0, dp(8));
+
+        LinearLayout statusRow = new LinearLayout(this);
+        statusRow.setOrientation(LinearLayout.HORIZONTAL);
+        addCompactStat(statusRow, "SOURCE", "ICE-OWNED");
+        addCompactStat(statusRow, "THEMES", "9 PRESETS");
+        addCompactStat(statusRow, "GAME MODULES", "RUNTIME PENDING");
+        add(statusRow, 0, 0, 0, dp(8));
+
+        LinearLayout next = card();
+        rowTitle(next, "NEXT MILESTONE", "GAME RUNTIME");
+        addTo(next, label("The independent Bedrock session adapter and in-game module bridge must be implemented before gameplay controls can be enabled. No menu switch will pretend to change Minecraft before it is connected.", 10, theme.muted, false), 0, dp(6), 0, 0);
+        add(next, 0, 0, 0, dp(5));
+    }
+
+    private void addCompactStat(LinearLayout row, String label, String value) {
+        LinearLayout stat = new LinearLayout(this);
+        stat.setOrientation(LinearLayout.VERTICAL);
+        stat.setPadding(dp(9), dp(7), dp(9), dp(7));
+        stat.setBackground(panel(theme.surface, theme.stroke, 12));
+        stat.addView(label(label, 7, theme.muted, true));
+        stat.addView(label(value, 9, theme.text, true));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp.rightMargin = dp(5);
+        row.addView(stat, lp);
     }
 
     private void renderModules() {
-        pageTitle("Module library", "Original Ice controls will connect to the Bedrock runtime when that layer exists.");
-        LinearLayout info = card();
-        addTo(info, label("PREVIEW MODE", 10, theme.accent, true), 0, 0, 0, dp(6));
-        addTo(info, label("These switches save interface preferences only. They do not change Minecraft yet.", 12, theme.muted, false), 0, 0, 0, 0);
-        add(info, 0, 0, 0, dp(12));
-        String[][] modules = {
-                {"Custom Crosshair", "A configurable centre-screen reticle."},
-                {"FPS / Ping HUD", "A compact performance and connection display."},
-                {"Low Fire", "A reduced first-person fire overlay."},
-                {"Particle Control", "A future particle density control."},
-                {"Toggle Sprint", "A dedicated mobile sprint control."}
-        };
-        for (String[] module : modules) {
-            LinearLayout tile = card();
-            rowTitle(tile, module[0], "DEMO");
-            addTo(tile, label(module[1], 12, theme.muted, false), 0, dp(8), 0, dp(9));
-            Button toggle = actionButton(prefs.getBoolean("demo_" + module[0], false) ? "SAVED: ON" : "SAVED: OFF", true);
-            addTo(tile, toggle, 0, 0, 0, 0);
-            toggle.setOnClickListener(v -> {
-                boolean next = !prefs.getBoolean("demo_" + module[0], false);
-                prefs.edit().putBoolean("demo_" + module[0], next).apply();
-                renderPage();
+        LinearLayout searchRow = new LinearLayout(this);
+        searchRow.setOrientation(LinearLayout.HORIZONTAL);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(10);
+        search.setTextColor(theme.text);
+        search.setHintTextColor(theme.muted);
+        search.setHint("Search modules...");
+        search.setPadding(dp(11), 0, dp(11), 0);
+        search.setBackground(panel(theme.surface, theme.stroke, 12));
+        search.setText(moduleQuery);
+        searchRow.addView(search, new LinearLayout.LayoutParams(0, dp(37), 1f));
+
+        moduleCountLabel = label("", 8, theme.accent, true);
+        moduleCountLabel.setGravity(Gravity.CENTER);
+        moduleCountLabel.setPadding(dp(9), 0, dp(9), 0);
+        LinearLayout.LayoutParams countLp = new LinearLayout.LayoutParams(-2, dp(37));
+        countLp.leftMargin = dp(7);
+        countLp.rightMargin = dp(1);
+        moduleCountLabel.setBackground(panel(theme.accentSoft, theme.stroke, 11));
+        searchRow.addView(moduleCountLabel, countLp);
+        add(searchRow, 0, 0, 0, dp(6));
+
+        HorizontalScrollView categoriesScroll = new HorizontalScrollView(this);
+        categoriesScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout categories = new LinearLayout(this);
+        categories.setOrientation(LinearLayout.HORIZONTAL);
+        for (String category : IceModuleCatalog.CATEGORIES) {
+            TextView chip = label(category.toUpperCase(Locale.ROOT), 7,
+                    category.equals(selectedCategory) ? theme.backgroundBottom : theme.muted, true);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(10), 0, dp(10), 0);
+            chip.setBackground(category.equals(selectedCategory)
+                    ? panel(theme.accent, theme.accent, 15)
+                    : panel(theme.surface, theme.stroke, 15));
+            LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(-2, dp(29));
+            chipLp.rightMargin = dp(5);
+            categories.addView(chip, chipLp);
+            chip.setOnClickListener(v -> {
+                haptic(v);
+                selectedCategory = category;
+                renderModulesKeepingSearch();
             });
-            add(tile, 0, 0, 0, dp(10));
+        }
+        categoriesScroll.addView(categories, new HorizontalScrollView.LayoutParams(-2, -1));
+        add(categoriesScroll, 0, 0, 0, dp(6));
+
+        TextView note = label("MODULES ARE CATALOGUED HERE. IN-GAME EFFECTS STAY LOCKED UNTIL THE ICE BEDROCK ENGINE IS CONNECTED.", 7, theme.muted, true);
+        note.setLineSpacing(dp(1), 1f);
+        add(note, 0, 0, 0, dp(6));
+
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        add(grid, 0, 0, 0, 0);
+        renderModuleGrid(grid);
+
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                moduleQuery = s == null ? "" : s.toString();
+                renderModuleGrid(grid);
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+    }
+
+    private void renderModulesKeepingSearch() {
+        renderPage();
+    }
+
+    private void renderModuleGrid(LinearLayout grid) {
+        grid.removeAllViews();
+        List<IceModule> filtered = IceModuleCatalog.filter(selectedCategory, moduleQuery);
+        moduleCountLabel.setText(filtered.size() + " / " + IceModuleCatalog.ALL.size());
+
+        int availableWidthDp = (int) (getResources().getDisplayMetrics().widthPixels /
+                getResources().getDisplayMetrics().density) - 92;
+        int columns = availableWidthDp >= 780 ? 3 : 2;
+        for (int i = 0; i < filtered.size(); i += columns) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j = i; j < Math.min(i + columns, filtered.size()); j++) {
+                IceModule module = filtered.get(j);
+                LinearLayout tile = card();
+                tile.setPadding(dp(10), dp(9), dp(10), dp(9));
+                rowTitle(tile, module.name, module.category.toUpperCase(Locale.ROOT));
+                TextView detail = label(module.description, 8, theme.muted, false);
+                detail.setMaxLines(2);
+                detail.setLineSpacing(dp(1), 1f);
+                addTo(tile, detail, 0, dp(5), 0, dp(7));
+                TextView status = label("NEEDS GAME ENGINE", 7, theme.accent, true);
+                status.setPadding(dp(6), dp(5), dp(6), dp(5));
+                status.setBackground(panel(theme.accentSoft, theme.stroke, 8));
+                tile.addView(status, new LinearLayout.LayoutParams(-2, -2));
+                tile.setOnClickListener(v -> {
+                    haptic(v);
+                    showModuleDetails(module);
+                });
+                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (j % columns == 0) tileLp.rightMargin = dp(4);
+                else tileLp.leftMargin = dp(4);
+                row.addView(tile, tileLp);
+            }
+            if (filtered.size() % columns == 1 && i + columns > filtered.size()) {
+                View empty = new View(this);
+                row.addView(empty, new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+            rowLp.bottomMargin = dp(7);
+            grid.addView(row, rowLp);
+        }
+        if (filtered.isEmpty()) {
+            LinearLayout empty = card();
+            addTo(empty, label("NO MODULES FOUND", 11, theme.text, true), 0, 0, 0, dp(5));
+            addTo(empty, label("Try another search or choose a different category.", 9, theme.muted, false), 0, 0, 0, 0);
+            grid.addView(empty);
         }
     }
 
+    private void showModuleDetails(IceModule module) {
+        new AlertDialog.Builder(this)
+                .setTitle(module.name)
+                .setMessage(module.description + "\n\nCategory: " + module.category
+                        + "\nStatus: Needs the original Ice Bedrock runtime. This entry is catalogued but does not alter Minecraft in this build.")
+                .setPositiveButton("GOT IT", (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+
     private void renderThemes() {
-        pageTitle("Theme studio", "Nine original presets. Your selection is saved on this device.");
+        pageTitle("Theme studio", "Nine presets. The active palette is applied to the navigation rail, module cards, filters and settings.");
         String[][] descriptions = {
-                {"Poly Frost", "Violet frost and soft graphite."},
-                {"Ice", "Arctic cyan over midnight blue."},
-                {"Glacier", "Glacial teal and deep evergreen."},
-                {"Ruby", "Rich ruby with warm rose highlights."},
-                {"Sapphire", "Royal blue and cool steel."},
-                {"Emerald", "Forest green and mint."},
-                {"Netherite", "Forged charcoal and antique metal."},
-                {"Liquid Glass", "Frosted translucent surfaces and luminous glass accents."},
-                {"Crimson", "Dark velvet surfaces with sharp crimson highlights."}
+            {"Poly Frost", "Violet frost and graphite."},
+            {"Ice", "Arctic cyan and midnight blue."},
+            {"Glacier", "Glacial teal and deep evergreen."},
+            {"Ruby", "Ruby red and warm rose."},
+            {"Sapphire", "Royal blue and cool steel."},
+            {"Emerald", "Forest green and mint."},
+            {"Netherite", "Forged charcoal and antique metal."},
+            {"Liquid Glass", "Translucent glass surfaces and cool ambient light."},
+            {"Crimson", "Dark wine surfaces and sharp crimson highlights."}
         };
-        for (int i = 0; i < descriptions.length; i += 2) {
-            LinearLayout line = new LinearLayout(this);
-            line.setOrientation(LinearLayout.HORIZONTAL);
-            for (int j = i; j < Math.min(i + 2, descriptions.length); j++) {
+        int columns = 2;
+        for (int i = 0; i < descriptions.length; i += columns) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j = i; j < Math.min(i + columns, descriptions.length); j++) {
                 String name = descriptions[j][0];
                 IceTheme candidate = IceTheme.find(name);
                 LinearLayout tile = card();
-                tile.setPadding(dp(12), dp(13), dp(12), dp(13));
+                tile.setPadding(dp(11), dp(10), dp(11), dp(10));
                 View swatch = new View(this);
-                swatch.setBackground(panel(candidate.accent, candidate.accent, 10));
-                tile.addView(swatch, new LinearLayout.LayoutParams(-1, dp(7)));
-                addTo(tile, label(name, 14, theme.text, true), 0, dp(11), 0, 0);
-                addTo(tile, label(descriptions[j][1], 10, theme.muted, false), 0, dp(5), 0, 0);
-                Button select = actionButton(name.equals(theme.name) ? "ACTIVE" : "APPLY THEME", true);
-                addTo(tile, select, 0, dp(12), 0, 0);
+                swatch.setBackground(panel(candidate.accent, candidate.stroke, 6));
+                tile.addView(swatch, new LinearLayout.LayoutParams(-1, dp(5)));
+                addTo(tile, label(name, 12, theme.text, true), 0, dp(7), 0, dp(3));
+                addTo(tile, label(descriptions[j][1], 8, theme.muted, false), 0, 0, 0, dp(6));
+                TextView select = smallAction(name.equals(theme.name) ? "ACTIVE THEME" : "APPLY THEME", true);
+                addTo(tile, select, 0, 0, 0, 0);
                 select.setOnClickListener(v -> {
+                    haptic(v);
                     prefs.edit().putString(KEY_THEME, name).apply();
                     theme = IceTheme.find(name);
                     render();
                 });
                 LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
-                if (j == i) tileLp.rightMargin = dp(6); else tileLp.leftMargin = dp(6);
-                line.addView(tile, tileLp);
+                if (j % columns == 0) tileLp.rightMargin = dp(4);
+                else tileLp.leftMargin = dp(4);
+                row.addView(tile, tileLp);
             }
-            add(line, 0, 0, 0, dp(12));
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+            rowLp.bottomMargin = dp(7);
+            content.addView(row, rowLp);
         }
     }
 
     private void renderSettings() {
-        pageTitle("Settings", "The independent Ice shell is separated from the future game engine.");
-        LinearLayout architecture = card();
-        rowTitle(architecture, "ARCHITECTURE", "ICE-OWNED");
-        addTo(architecture, label("This clean-room app is a new Android project. It does not import LeviLauncher Java/Kotlin classes, layouts, resources, or runtime code.", 12, theme.muted, false), 0, dp(10), 0, 0);
-        add(architecture, 0, 0, 0, dp(12));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout app = card();
+        rowTitle(app, "APP EXPERIENCE", "LOCAL");
+        addTo(app, label("These controls affect Ice itself and are available now.", 9, theme.muted, false), 0, dp(5), 0, dp(7));
+        addSetting(app, "UI haptics", "Vibrate lightly on supported UI actions.", KEY_HAPTICS, true);
+        addSetting(app, "Keep screen awake", "Prevent the display from sleeping while Ice is open.", KEY_KEEP_AWAKE, false);
 
-        LinearLayout runtime = card();
-        rowTitle(runtime, "BEDROCK ADAPTER", "NOT IMPLEMENTED");
-        addTo(runtime, label("The next engineering milestone is an original Android Bedrock session adapter and native integration layer. Until then, Ice is a launcher-shell and theme preview, not a playable client.", 12, theme.muted, false), 0, dp(10), 0, 0);
-        add(runtime, 0, 0, 0, dp(12));
+        LinearLayout status = card();
+        rowTitle(status, "GAME ENGINE", "NOT CONNECTED");
+        addTo(status, label("The clean-room project still needs its own Bedrock session adapter, native loading layer and tested in-game API bridge. Game-dependent module controls remain unavailable until those components exist.", 9, theme.muted, false), 0, dp(8), 0, dp(0));
+        row.addView(app, new LinearLayout.LayoutParams(0, -2, 1.1f));
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(0, -2, 0.9f);
+        statusLp.leftMargin = dp(7);
+        row.addView(status, statusLp);
+        add(row, 0, 0, 0, dp(8));
 
         LinearLayout about = card();
         rowTitle(about, "ICE CLIENT", "ANDROID FIRST");
-        addTo(about, label("Clean-room foundation • 0.1.0 Alpha", 12, theme.muted, false), 0, dp(10), 0, 0);
-        add(about, 0, 0, 0, dp(12));
+        addTo(about, label("Clean-room source • 0.2 Alpha • Liquid Glass and Crimson included", 9, theme.muted, false), 0, dp(6), 0, 0);
+        add(about, 0, 0, 0, dp(7));
     }
 
-    private void pageTitle(String heading, String subheading) {
-        add(label(heading, 23, theme.text, true), 0, 0, 0, dp(7));
-        TextView detail = label(subheading, 12, theme.muted, false);
-        detail.setLineSpacing(dp(2), 1f);
-        add(detail, 0, 0, 0, dp(14));
+    private void addSetting(LinearLayout parent, String title, String subtitle, String key, boolean defaultValue) {
+        LinearLayout setting = new LinearLayout(this);
+        setting.setOrientation(LinearLayout.HORIZONTAL);
+        setting.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(label(title, 10, theme.text, true));
+        TextView detail = label(subtitle, 8, theme.muted, false);
+        detail.setMaxLines(2);
+        words.addView(detail);
+        setting.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        Switch toggle = new Switch(this);
+        toggle.setButtonTintList(null);
+        toggle.setChecked(prefs.getBoolean(key, defaultValue));
+        toggle.setOnCheckedChangeListener((button, checked) -> {
+            prefs.edit().putBoolean(key, checked).apply();
+            if (KEY_KEEP_AWAKE.equals(key)) applyKeepAwake();
+            haptic(setting);
+        });
+        setting.addView(toggle);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(7);
+        parent.addView(setting, lp);
+    }
+
+    private void pageTitle(String title, String subtitle) {
+        add(label(title, 17, theme.text, true), 0, 0, 0, dp(2));
+        add(label(subtitle, 8, theme.muted, false), 0, 0, 0, dp(7));
     }
 
     private void rowTitle(LinearLayout parent, String left, String right) {
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        TextView l = label(left, 14, theme.text, true);
-        line.addView(l, new LinearLayout.LayoutParams(0, -2, 1f));
-        line.addView(label(right, 9, theme.accent, true));
+        TextView title = label(left, 10, theme.text, true);
+        line.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        line.addView(label(right, 7, theme.accent, true));
         parent.addView(line);
     }
 
     private LinearLayout card() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(17), dp(16), dp(17), dp(16));
-        box.setBackground(panel(theme.surface, theme.stroke, 22));
+        box.setPadding(dp(12), dp(11), dp(12), dp(11));
+        box.setBackground(panel(theme.surface, theme.stroke, 16));
+        if (Build.VERSION.SDK_INT >= 21) box.setElevation(dp(3));
         return box;
     }
 
-    private Button actionButton(String caption, boolean enabled) {
-        Button button = new Button(this);
-        button.setAllCaps(false);
-        button.setText(caption);
-        button.setTextSize(10);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        button.setTextColor(enabled ? theme.backgroundBottom : theme.muted);
-        button.setEnabled(enabled);
-        button.setMinHeight(dp(42));
-        button.setPadding(dp(12), 0, dp(12), 0);
+    private TextView smallAction(String text, boolean enabled) {
+        TextView button = label(text, 8, enabled ? theme.backgroundBottom : theme.muted, true);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(9), dp(7), dp(9), dp(7));
         button.setBackground(panel(enabled ? theme.accent : theme.raisedSurface,
-                enabled ? theme.accent : theme.stroke, 14));
+                enabled ? theme.accent : theme.stroke, 9));
+        button.setEnabled(enabled);
         return button;
     }
 
@@ -355,7 +607,32 @@ public final class MainActivity extends Activity {
         parent.addView(view, lp);
     }
 
+    private void changePage(String next) {
+        page = next;
+        prefs.edit().putString(KEY_PAGE, page).apply();
+        render();
+    }
+
+    private void haptic(View view) {
+        if (prefs.getBoolean(KEY_HAPTICS, true)) {
+            if (Build.VERSION.SDK_INT >= 30) {
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+            } else {
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            }
+        }
+    }
+
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!"HOME".equals(page)) {
+            changePage("HOME");
+        } else {
+            super.onBackPressed();
+        }
     }
 }

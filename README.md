@@ -1,13 +1,19 @@
 # Ice Client — Clean-Room Android
 
-Ice Client is being rebuilt as an original Android-first Bedrock client. The ice-cleanroom-android branch is a fresh Android application project; it does not import or build on LeviLauncher or Xelo Client source code.
+Ice is an original Android-first Minecraft Bedrock client project. The `ice-cleanroom-android` branch builds only Ice-owned Android sources; it does not clone or inherit LeviLauncher or Xelo Client code.
 
-## Current checkpoint
+## Current app shell
 
-This first clean-room checkpoint contains an Ice-owned Android app shell, navigation, persistent theme studio, module-preview page and settings page.
+- Landscape-first navigation rail and content workspace.
+- Searchable module catalogue with category filters and per-entry status.
+- Nine persistent themes: Liquid Glass, Crimson, Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald and Netherite.
+- Theme colours are applied consistently to navigation, cards, search, category filters, module entries and settings.
+- App-side haptic feedback and keep-screen-awake preferences work and persist locally.
 
-Themes: Liquid Glass (default), Crimson, Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald and Netherite.
+## Honest runtime status
 
-Important: this is not yet a playable Minecraft client. The original Bedrock session/runtime adapter, Minecraft package and session discovery, native integration and in-game feature runtime are not implemented yet. The launch control is disabled so the app does not pretend otherwise.
+The catalogue contains the full planned module set, but **gameplay modules are not active**. Each Bedrock-dependent entry is visibly marked as requiring the Ice game engine. The app does not show fake enabled switches.
 
-See CLEAN_ROOM_ARCHITECTURE.md for the source boundary and remaining engineering milestones.
+The independent Bedrock session/runtime, native loading layer, in-game overlay and module API are still being developed. Until those pieces exist and are tested in a real world, this build is a landscape launcher shell and client-management UI—not a playable feature client.
+
+See [CLEAN_ROOM_ARCHITECTURE.md](CLEAN_ROOM_ARCHITECTURE.md) and [FEATURES.md](FEATURES.md).
