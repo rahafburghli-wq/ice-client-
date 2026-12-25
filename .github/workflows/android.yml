@@ -1,103 +1,163 @@
-name: Build Ice Client (Android)
+name: Build Ice Client Android
 
 on:
   push:
-    branches: [main]
+    branches:
+      - ice-launcher-rebuild
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ice-android-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  android-arm64:
-    name: Build ARM64 Android APK
+  build:
+    name: Build, test, and package Ice Client
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     steps:
-      - name: Checkout Ice build scripts
-        uses: actions/checkout@v7
+      - name: Checkout Ice Client build scripts
+        uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          ref: ice-launcher-rebuild
+          path: ice-client
 
-      - name: Checkout pinned Xelo Android client base
-        uses: actions/checkout@v7
+      - name: Checkout pinned LeviLauncher Android source
+        uses: actions/checkout@v4
         with:
-          repository: Xelo-Client/Xelo-Client
-          ref: a810750f22bd11f5b02c5ec1ca0cd4fe852443cd
-          path: xelo
+          repository: LiteLDev/LeviLauncher-Android
+          ref: 50d3eb447d63e9665eb04de89e894fd39049664f
+          path: upstream
+          fetch-depth: 0
           submodules: recursive
-          fetch-depth: 1
 
-      - name: Replace legacy loader with LeviMC Android Preloader
+      - name: Verify upstream pin
+        working-directory: upstream
         run: |
-          set -euo pipefail
-          PRELOADER_DIR="$GITHUB_WORKSPACE/xelo/app/src/main/cpp/Preloader"
-          rm -rf "$PRELOADER_DIR"
-          git init "$PRELOADER_DIR"
-          git -C "$PRELOADER_DIR" remote add origin https://github.com/LiteLDev/preloader-android.git
-          git -C "$PRELOADER_DIR" fetch --depth 1 origin cc08b40a31471d3e2dedb267f5f17b28da2b0604
-          git -C "$PRELOADER_DIR" checkout --detach FETCH_HEAD
-          test -f "$PRELOADER_DIR/CMakeLists.txt"
-          test -f "$PRELOADER_DIR/src/pl/PreLoader.cpp"
+          test "$(git rev-parse HEAD)" = "50d3eb447d63e9665eb04de89e894fd39049664f"
+          git submodule status
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: "platform-tools"
+        uses: android-actions/setup-android@v3
 
-      - name: Install Android build tools
+      - name: Install Android SDK packages
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0"
 
-      - name: Apply Ice branding
-        run: python3 scripts/brand_ice.py "$GITHUB_WORKSPACE/xelo"
+      - name: Set up Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28c
+          link-to-sdk: true
 
-      - name: Configure Android SDK path
-        working-directory: xelo
-        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Set up Xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: "2.9.9"
+          actions-cache-folder: ".xmake-cache"
+          actions-cache-key: "ice-android-arm64"
 
-      - name: Build installable debug APK
-        working-directory: xelo
+      - name: Apply Ice branding and build configuration
+        run: |
+          python3 ice-client/scripts/brand_ice.py upstream
+          mkdir -p upstream/app
+          cat > upstream/app/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "ice-client-ci",
+              "storage_bucket": "ice-client-ci.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+                  "android_client_info": {
+                    "package_name": "com.iceclient.launcher"
+                  }
+                },
+                "oauth_client": [],
+                "api_key": [{"current_key": "AIzaSyIceClientBuildOnlyPlaceholder"}],
+                "services": {
+                  "appinvite_service": {"other_platform_oauth_client": []}
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+          printf 'curseforge.api_key=\n' > upstream/local.properties
+          python3 -m json.tool upstream/app/google-services.json >/dev/null
+
+      - name: Build and run unit tests
+        working-directory: upstream
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Prepare APK and corresponding source bundle
+      - name: Validate APK identity and ARM64 native runtime
+        working-directory: upstream
         run: |
-          set -euo pipefail
-          APK="$(find xelo/app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n 1)"
-          test -n "$APK"
-          mkdir -p dist
-          cp "$APK" dist/IceClient-Android.apk
-          echo "Upstream repository: https://github.com/Xelo-Client/Xelo-Client" > xelo/ICE_BUILD_ORIGIN.txt
-          echo "Upstream commit: a810750f22bd11f5b02c5ec1ca0cd4fe852443cd" >> xelo/ICE_BUILD_ORIGIN.txt
-          echo "Ice modification date: 2026-12-25" >> xelo/ICE_BUILD_ORIGIN.txt
-          find xelo -type d -name build -prune -exec rm -rf {} +
-          zip -qr dist/IceClient-Corresponding-Source.zip xelo \
-            -x 'xelo/.git/*' 'xelo/**/.git/*' 'xelo/.gradle/*' 'xelo/**/.gradle/*'
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.iceclient.launcher'"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libpreloader.so"
+          unzip -t "$APK"
 
-      - name: Upload Ice Android APK
+      - name: Upload Ice Client Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: IceClient-Android
-          path: dist/IceClient-Android.apk
+          name: IceClient-Android-1.0.0
+          path: upstream/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload corresponding source
+      - name: Upload build and test reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: IceClient-Corresponding-Source
-          path: dist/IceClient-Corresponding-Source.zip
-          if-no-files-found: error
-          retention-days: 90
+          name: IceClient-Build-Reports
+          path: |
+            upstream/app/build/reports/tests/
+            upstream/app/build/outputs/mapping/
+            upstream/app/build/outputs/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  android-launch-smoke-test:
+    name: ARM64 Android launcher startup smoke test
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: IceClient-Android-1.0.0
+          path: apk
+
+      - name: Launch Ice Client in an ARM64 Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install apk/app-debug.apk
+            adb shell monkey -p com.iceclient.launcher 1
+            sleep 20
+            adb shell pidof com.iceclient.launcher
+            if adb logcat -d -t 3000 | grep -E "FATAL EXCEPTION|Fatal signal [0-9]+|SIGABRT"; then
+              echo "Fatal crash signature detected during launcher startup"
+              exit 1
+            fi
