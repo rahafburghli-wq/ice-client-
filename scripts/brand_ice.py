@@ -234,6 +234,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -279,6 +281,10 @@ public final class IceNativeModLoader {
                 File library = childFile(modRoot, entry);
                 if (!library.isFile() || !library.getName().toLowerCase(Locale.ROOT).endsWith(".so")) {
                     Log.w(TAG, "Skipping " + modName + ": native entry file is missing");
+                    continue;
+                }
+                if (!isArm64Elf(library)) {
+                    Log.w(TAG, "Skipping " + modName + ": entry is not an Android ARM64 ELF library");
                     continue;
                 }
                 if (!library.canRead()) library.setReadable(true, true);
@@ -361,6 +367,9 @@ public final class IceNativeModLoader {
                 File library = childFile(modRoot, entry);
                 if (!library.isFile() || !library.getName().toLowerCase(Locale.ROOT).endsWith(".so")) {
                     throw new IOException("Mod " + name + " is missing its ARM64 .so entry.");
+                }
+                if (!isArm64Elf(library)) {
+                    throw new IOException("Mod " + name + " does not contain an Android ARM64 native library.");
                 }
                 prepared.add(new PreparedMod(name, modRoot));
             }
@@ -510,6 +519,23 @@ public final class IceNativeModLoader {
         String rootPath = root.getCanonicalPath() + File.separator;
         if (!result.getCanonicalPath().startsWith(rootPath)) throw new IOException("Native entry escapes its mod directory.");
         return result;
+    }
+
+    private static boolean isArm64Elf(File library) {
+        byte[] header = new byte[20];
+        try (FileInputStream input = new FileInputStream(library)) {
+            int offset = 0;
+            while (offset < header.length) {
+                int count = input.read(header, offset, header.length - offset);
+                if (count < 0) return false;
+                offset += count;
+            }
+            if (header[0] != 0x7f || header[1] != 'E' || header[2] != 'L' || header[3] != 'F') return false;
+            if (header[4] != 2 || header[5] != 1) return false;
+            return (ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getShort(18) & 0xffff) == 183;
+        } catch (IOException error) {
+            return false;
+        }
     }
 
     private static boolean isMinecraftCompatible(JSONArray patterns, String minecraftVersion) {
