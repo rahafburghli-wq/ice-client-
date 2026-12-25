@@ -66,6 +66,7 @@ jobs:
       - name: Apply Ice branding and build configuration
         run: |
           python3 ice-client/scripts/brand_ice.py upstream
+          python3 ice-client/scripts/patch_ice_modules.py upstream
           mkdir -p upstream/app
           cat > upstream/app/google-services.json <<'JSON'
           {
