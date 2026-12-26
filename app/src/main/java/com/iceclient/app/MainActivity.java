@@ -100,6 +100,19 @@ public final class MainActivity extends Activity {
     private String externalPackFingerprint = "";
     private String externalPackScanFingerprint = "";
 
+    private final List<LeviMcCatalog.Entry> leviMcEntries = new ArrayList<>();
+    private boolean leviMcLoading;
+    private boolean leviMcLoaded;
+    private boolean leviMcStale;
+    private String leviMcError = "";
+    private String leviMcQuery = "";
+    private boolean leviMcAndroidOnly = true;
+    private boolean leviMcPopularSort = true;
+    private int leviMcVisibleLimit = 30;
+    private LinearLayout leviMcResults;
+    private TextView leviMcCount;
+    private TextView leviMcStatus;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -438,85 +451,229 @@ public final class MainActivity extends Activity {
     }
 
     private void showRuntimeNotice() {
-        showIceInfoDialog("LAUNCH STATUS", "Minecraft is not installed",
-                "Install the official Minecraft Bedrock app from Google Play, then return here. Ice can open the official installed game. Running Minecraft inside Ice with its own version manager and in-game native mod loader is a separate runtime project and is not ready yet.",
-                "OK");
+        showIceInfoDialog("ICE GAME RUNTIME", "In-client Minecraft is not ready yet",
+                "You're right: opening the separate Minecraft app is not launching Minecraft inside Ice. I have removed that external-app shortcut. Ice still needs its own game-instance installer, an in-process Bedrock Activity/runtime bridge, version-specific native libraries, the authenticated session handoff and startup/crash recovery. Play will stay inside Ice and report the real runtime status until those pieces are connected; it will not send you out to Minecraft as a workaround.",
+                "UNDERSTOOD");
     }
 
     private void launchMinecraft() {
-        List<MinecraftAppLauncher.Installation> installed = MinecraftAppLauncher.findInstalled(this);
-        if (installed.isEmpty()) {
-            showIceInfoDialog("MINECRAFT NOT FOUND", "Install Minecraft Bedrock first",
-                    "Ice could not find the official Minecraft Bedrock or Preview app. Install a licensed copy from Google Play and open it once, then try Play again.",
-                    "OK");
-            return;
-        }
-        if (installed.size() == 1) {
-            launchMinecraftInstallation(installed.get(0));
-            return;
-        }
-        String[] choices = new String[installed.size()];
-        for (int i = 0; i < installed.size(); i++) {
-            MinecraftAppLauncher.Installation item = installed.get(i);
-            choices[i] = item.label + "  ·  " + item.versionName;
-        }
-        new AlertDialog.Builder(this).setTitle("Choose Minecraft")
-                .setItems(choices, (dialog, which) -> launchMinecraftInstallation(installed.get(which)))
-                .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss()).show();
-    }
-
-    private void launchMinecraftInstallation(MinecraftAppLauncher.Installation installation) {
-        try {
-            MinecraftAppLauncher.launch(this, installation);
-        } catch (Exception error) {
-            showIceInfoDialog("COULD NOT LAUNCH", "Minecraft did not open",
-                    error.getMessage() == null
-                            ? "Android could not start Minecraft. Check that it is installed and enabled."
-                            : error.getMessage(),
-                    "OK");
-        }
-    }
-
-    private void openLeviMcLink(String url) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-        } catch (RuntimeException error) {
-            showIceInfoDialog("LEVI MC LINK", "No browser available",
-                    "Android could not open this LeviMC link. Install or enable a browser and try again.", "OK");
-        }
+        showRuntimeNotice();
     }
 
     private void renderLeviMc() {
-        pageTitle("LeviMC", "Explore the official LeviMC ecosystem and Android mod resources.");
+        pageTitle("LeviMC", "Browse the live LeviMC catalogue without leaving Ice.");
 
-        LinearLayout intro = card();
-        rowTitle(intro, "LEVI MC", "OFFICIAL HUB");
-        addTo(intro, label("LeviMC is the home for LeviLauncher, LeviLamina and community packages. Browse the catalogue and guides here. Ice opens official pages in your browser; it does not silently install third-party native code.", 9, theme.muted, false), 0, dp(7), 0, dp(8));
-        TextView browse = smallAction("OPEN LEVIMC  ↗", true);
-        intro.addView(browse, new LinearLayout.LayoutParams(-1, dp(42)));
-        browse.setOnClickListener(v -> openLeviMcLink("https://levimc.org/"));
-        add(intro, 0, 0, 0, dp(8));
+        LinearLayout summary = card();
+        rowTitle(summary, "LEVI MC RESOURCE CATALOGUE", "LIVE INDEX");
+        addTo(summary, label("Search projects, compare Android ARM64 compatibility, and inspect package metadata in Ice. The catalogue is read directly from LeviMC's public API.", 8, theme.muted, false), 0, dp(6), 0, dp(5));
+        leviMcStatus = label(leviMcLoading ? "CONNECTING TO LEVIMC…" : (leviMcLoaded ? "CATALOGUE READY" : "CATALOGUE NOT LOADED"), 7, theme.accent, true);
+        addTo(summary, leviMcStatus, 0, 0, 0, dp(2));
+        add(summary, 0, 0, 0, dp(8));
 
-        LinearLayout guideCard = card();
-        rowTitle(guideCard, "ANDROID LAUNCHER GUIDE", "DOCUMENTATION");
-        addTo(guideCard, label("Read how the Android launcher manages official Minecraft versions, accounts, game data and native mod loading.", 8, theme.muted, false), 0, dp(6), 0, dp(7));
-        TextView guide = smallAction("OPEN ANDROID GUIDE  ↗", true);
-        guideCard.addView(guide, new LinearLayout.LayoutParams(-1, dp(38)));
-        guide.setOnClickListener(v -> openLeviMcLink("https://levimc.org/LeviLauncher/?platform=android"));
-        add(guideCard, 0, 0, 0, dp(8));
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(10);
+        search.setTextColor(theme.text);
+        search.setHintTextColor(theme.muted);
+        search.setHint("Search LeviMC mods, authors and tags…");
+        search.setPadding(dp(11), 0, dp(11), 0);
+        search.setBackground(panel(theme.surface, theme.stroke, 12));
+        search.setText(leviMcQuery);
+        add(search, 0, 0, 0, dp(7));
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                leviMcQuery = s == null ? "" : s.toString();
+                leviMcVisibleLimit = 30;
+                renderLeviMcResults();
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
 
-        LinearLayout mods = card();
-        rowTitle(mods, "ANDROID NATIVE MODS", "DEVELOPER GUIDE");
-        addTo(mods, label("Learn the Android ARM64 native-mod format, manifest and configuration schema. Imported LeviPacks are inspected in Modules → External; native mod execution is not connected yet.", 8, theme.muted, false), 0, dp(6), 0, dp(7));
-        TextView modGuide = smallAction("OPEN MOD DEVELOPMENT GUIDE  ↗", true);
-        mods.addView(modGuide, new LinearLayout.LayoutParams(-1, dp(38)));
-        modGuide.setOnClickListener(v -> openLeviMcLink("https://levimc.org/tutorials/develop/first-android-mod/"));
-        add(mods, 0, 0, 0, dp(8));
+        LinearLayout filters = new LinearLayout(this);
+        filters.setOrientation(LinearLayout.HORIZONTAL);
+        TextView androidOnly = smallAction(leviMcAndroidOnly ? "✓  ANDROID ARM64" : "ANDROID ARM64", true);
+        TextView allPlatforms = smallAction(!leviMcAndroidOnly ? "✓  ALL PLATFORMS" : "ALL PLATFORMS", true);
+        filters.addView(androidOnly, new LinearLayout.LayoutParams(0, dp(34), 1f));
+        LinearLayout.LayoutParams allLp = new LinearLayout.LayoutParams(0, dp(34), 1f);
+        allLp.leftMargin = dp(6);
+        filters.addView(allPlatforms, allLp);
+        androidOnly.setOnClickListener(v -> {
+            leviMcAndroidOnly = true;
+            leviMcVisibleLimit = 30;
+            renderPage();
+        });
+        allPlatforms.setOnClickListener(v -> {
+            leviMcAndroidOnly = false;
+            leviMcVisibleLimit = 30;
+            renderPage();
+        });
+        add(filters, 0, 0, 0, dp(6));
 
-        LinearLayout notice = card();
-        rowTitle(notice, "PACKAGE INSTALLATION", "NOT CONNECTED");
-        addTo(notice, label("Ice can import and inspect supported LeviPack archives, including their module names and config settings. The full lip-compatible installer, dependency resolver, Android ARM64 Preloader and in-game native loader are not part of this build. A listed pack is not installed or active.", 8, theme.muted, false), 0, dp(6), 0, 0);
-        add(notice, 0, 0, 0, dp(6));
+        LinearLayout sorts = new LinearLayout(this);
+        sorts.setOrientation(LinearLayout.HORIZONTAL);
+        TextView popular = smallAction(leviMcPopularSort ? "✓  POPULAR" : "POPULAR", true);
+        TextView recent = smallAction(!leviMcPopularSort ? "✓  RECENTLY UPDATED" : "RECENTLY UPDATED", true);
+        sorts.addView(popular, new LinearLayout.LayoutParams(0, dp(32), 1f));
+        LinearLayout.LayoutParams recentLp = new LinearLayout.LayoutParams(0, dp(32), 1f);
+        recentLp.leftMargin = dp(6);
+        sorts.addView(recent, recentLp);
+        popular.setOnClickListener(v -> {
+            leviMcPopularSort = true;
+            renderLeviMcResults();
+            popular.setText("✓  POPULAR");
+            recent.setText("RECENTLY UPDATED");
+        });
+        recent.setOnClickListener(v -> {
+            leviMcPopularSort = false;
+            renderLeviMcResults();
+            popular.setText("POPULAR");
+            recent.setText("✓  RECENTLY UPDATED");
+        });
+        add(sorts, 0, 0, 0, dp(7));
+
+        leviMcCount = label("Loading catalogue…", 8, theme.muted, true);
+        add(leviMcCount, 0, 0, 0, dp(6));
+        leviMcResults = new LinearLayout(this);
+        leviMcResults.setOrientation(LinearLayout.VERTICAL);
+        add(leviMcResults, 0, 0, 0, dp(8));
+        renderLeviMcResults();
+        if (!leviMcLoading && !leviMcLoaded) loadLeviMcCatalog();
+    }
+
+    private void loadLeviMcCatalog() {
+        leviMcLoading = true;
+        if (leviMcStatus != null) leviMcStatus.setText("CONNECTING TO LEVIMC…");
+        new Thread(() -> {
+            LeviMcCatalog.LoadResult result = null;
+            String failure = "";
+            try {
+                result = LeviMcCatalog.load(getFilesDir());
+            } catch (IOException error) {
+                failure = error.getMessage() == null ? "Could not load LeviMC catalogue." : error.getMessage();
+            }
+            LeviMcCatalog.LoadResult loaded = result;
+            String errorText = failure;
+            runOnUiThread(() -> {
+                leviMcLoading = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (loaded != null) {
+                    leviMcEntries.clear();
+                    leviMcEntries.addAll(loaded.entries);
+                    leviMcLoaded = true;
+                    leviMcStale = loaded.fromCache;
+                    leviMcError = loaded.notice;
+                    if (leviMcStatus != null) {
+                        leviMcStatus.setText(loaded.fromCache
+                                ? "OFFLINE COPY · " + loaded.entries.size() + " PROJECTS"
+                                : "LIVE · " + loaded.entries.size() + " PROJECTS");
+                    }
+                } else {
+                    leviMcError = errorText;
+                    if (leviMcStatus != null) leviMcStatus.setText("CATALOGUE UNAVAILABLE");
+                }
+                renderLeviMcResults();
+            });
+        }, "ice-levimc-catalog").start();
+    }
+
+    private void renderLeviMcResults() {
+        if (leviMcResults == null || leviMcCount == null) return;
+        leviMcResults.removeAllViews();
+        if (leviMcLoading && !leviMcLoaded) {
+            leviMcCount.setText("Loading LeviMC projects…");
+            LinearLayout loading = card();
+            addTo(loading, label("Fetching the current LeviMC index…", 9, theme.text, true), 0, 0, 0, dp(4));
+            addTo(loading, label("The app stays on this screen. A cached catalogue is used when the network is unavailable.", 8, theme.muted, false), 0, 0, 0, 0);
+            add(loading, 0, 0, 0, dp(6));
+            return;
+        }
+        if (!leviMcLoaded) {
+            leviMcCount.setText("LeviMC catalogue unavailable");
+            LinearLayout error = card();
+            addTo(error, label("COULD NOT LOAD THE CATALOGUE", 9, theme.text, true), 0, 0, 0, dp(5));
+            addTo(error, label(leviMcError.isEmpty() ? "Check your internet connection and try again." : leviMcError, 8, theme.muted, false), 0, 0, 0, dp(7));
+            TextView retry = smallAction("RETRY", true);
+            error.addView(retry, new LinearLayout.LayoutParams(-1, dp(36)));
+            retry.setOnClickListener(v -> {
+                leviMcLoaded = false;
+                leviMcLoading = false;
+                loadLeviMcCatalog();
+                renderLeviMcResults();
+            });
+            add(error, 0, 0, 0, dp(6));
+            return;
+        }
+
+        List<LeviMcCatalog.Entry> filtered = new ArrayList<>();
+        for (LeviMcCatalog.Entry entry : leviMcEntries) {
+            if (LeviMcCatalog.matches(entry, leviMcQuery, leviMcAndroidOnly)) filtered.add(entry);
+        }
+        LeviMcCatalog.sort(filtered, leviMcPopularSort);
+        leviMcCount.setText(filtered.size() + " PROJECTS"
+                + (leviMcAndroidOnly ? " · ANDROID ARM64 CLIENT" : " · ALL PLATFORMS")
+                + (leviMcStale ? " · CACHED" : ""));
+        if (filtered.isEmpty()) {
+            LinearLayout empty = card();
+            addTo(empty, label("NO MATCHING PROJECTS", 9, theme.text, true), 0, 0, 0, dp(4));
+            addTo(empty, label("Try another search or switch to All Platforms.", 8, theme.muted, false), 0, 0, 0, 0);
+            add(empty, 0, 0, 0, dp(6));
+            return;
+        }
+        int end = Math.min(filtered.size(), leviMcVisibleLimit);
+        for (int i = 0; i < end; i++) {
+            LeviMcCatalog.Entry entry = filtered.get(i);
+            LinearLayout item = card();
+            rowTitle(item, entry.name, entry.androidArm64() ? "ANDROID ARM64" : entry.platformLabel());
+            addTo(item, label("BY " + entry.owner, 7, theme.accent, true), 0, dp(3), 0, dp(3));
+            TextView description = label(entry.description, 8, theme.muted, false);
+            description.setMaxLines(3);
+            description.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            addTo(item, description, 0, 0, 0, dp(6));
+            addTo(item, label(entry.downloads + " downloads   ·   ★ " + entry.stars
+                    + (entry.gameVersions.isEmpty() ? "" : "   ·   " + entry.gameVersions.get(0)),
+                    7, theme.muted, true), 0, 0, 0, dp(6));
+            TextView details = smallAction("VIEW DETAILS", true);
+            item.addView(details, new LinearLayout.LayoutParams(-1, dp(34)));
+            details.setOnClickListener(v -> showLeviMcDetails(entry));
+            add(item, 0, 0, 0, dp(7));
+        }
+        if (end < filtered.size()) {
+            TextView more = smallAction("SHOW MORE  (" + (filtered.size() - end) + " LEFT)", true);
+            leviMcResults.addView(more, new LinearLayout.LayoutParams(-1, dp(38)));
+            more.setOnClickListener(v -> {
+                leviMcVisibleLimit += 30;
+                renderLeviMcResults();
+            });
+        }
+    }
+
+    private void showLeviMcDetails(LeviMcCatalog.Entry entry) {
+        StringBuilder details = new StringBuilder();
+        details.append("BY ").append(entry.owner)
+                .append("\n\n").append(entry.description)
+                .append("\n\nPlatforms: ").append(entry.platformLabel())
+                .append("\nSide: ").append(entry.sideLabel())
+                .append("\nGame versions: ").append(entry.gameVersions.isEmpty() ? "Not declared" : String.join(", ", entry.gameVersions))
+                .append("\nStars: ").append(entry.stars)
+                .append("\nDownloads: ").append(entry.downloads)
+                .append("\nLicense: ").append(entry.license.isEmpty() ? "Not listed" : entry.license)
+                .append("\nUpdated: ").append(entry.updated.isEmpty() ? "Unknown" : entry.updated);
+        if (!entry.dependencies.isEmpty()) {
+            details.append("\n\nDependencies:");
+            for (String dep : entry.dependencies) details.append("\n• ").append(dep);
+        }
+        details.append("\n\nIce status: Browse-only. The lip-compatible installer and Bedrock Preloader are not connected, so this project has not been installed or activated.");
+        new AlertDialog.Builder(this).setTitle(entry.name).setMessage(details.toString())
+                .setPositiveButton("COPY PACKAGE ID", (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("LeviMC package ID", entry.id));
+                        Toast.makeText(this, "Package ID copied.", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("CLOSE", (dialog, which) -> dialog.dismiss())
+                .show();
     }
 
     private void showComingSoon(String feature) {
@@ -635,8 +792,8 @@ public final class MainActivity extends Activity {
         addTo(gameInfo, label("Minecraft Bedrock", 14, theme.text, true), 0, 0, 0, dp(3));
         addTo(gameInfo, label(minecraftInstallDescription(), 8, theme.muted, false), 0, 0, 0, dp(5));
         boolean minecraftAvailable = !MinecraftAppLauncher.findInstalled(this).isEmpty();
-        gameInfo.addView(label(minecraftAvailable ? "●  Ready to open Minecraft" : "●  Minecraft not installed",
-                8, minecraftAvailable ? 0xFF4BE08B : 0xFFFFC27A, true));
+        gameInfo.addView(label(minecraftAvailable ? "●  Installed · Ice runtime pending" : "●  Minecraft not detected",
+                8, 0xFFFFC27A, true));
         installDetails.addView(gameInfo, new LinearLayout.LayoutParams(0, -2, 1f));
 
         TextView launch = primaryAction("Play   ▶");
@@ -774,7 +931,10 @@ public final class MainActivity extends Activity {
                 saveLp.leftMargin = dp(5);
                 item.addView(save, saveLp);
                 save.setOnClickListener(v -> startExport(file));
-                TextView delete = smallAction("DELETE", false);
+                TextView delete = smallAction("DELETE", true);
+                delete.setTextColor(0xFFFF91A5);
+                delete.setBackground(panel(0x33351A27, 0x995B2A40, 9));
+                delete.setContentDescription("Delete " + file.getName() + " from Ice library");
                 LinearLayout.LayoutParams deleteLp = new LinearLayout.LayoutParams(dp(62), dp(31));
                 deleteLp.leftMargin = dp(5);
                 item.addView(delete, deleteLp);
@@ -1108,7 +1268,13 @@ public final class MainActivity extends Activity {
                         if (!folder.equals(target.getParentFile()) || !target.isFile()) {
                             throw new IOException("That file is not inside this Ice library section.");
                         }
-                        if (!target.delete()) throw new IOException("Android could not delete that file.");
+                        if (!java.nio.file.Files.deleteIfExists(target.toPath())) {
+                            throw new IOException("The file no longer exists in this Ice library section.");
+                        }
+                        if ("levipacks".equals(category)) {
+                            externalPackFingerprint = "";
+                            externalPacks.clear();
+                        }
                         Toast.makeText(this, "Deleted " + target.getName(), Toast.LENGTH_LONG).show();
                         renderPage();
                     } catch (IOException error) {

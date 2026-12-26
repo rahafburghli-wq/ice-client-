@@ -8,8 +8,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 24
-        versionName = "0.9.12-launch-levimc"
+        versionCode = 25
+        versionName = "0.9.13-levimc-library-delete-fix"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
