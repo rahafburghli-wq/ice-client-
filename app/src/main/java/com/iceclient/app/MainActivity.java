@@ -264,7 +264,7 @@ public final class MainActivity extends Activity {
         navScroll.addView(navItems, new ScrollView.LayoutParams(-1, -2));
         rail.addView(navScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView version = label("v0.9.4\nICE CLIENT", 8, theme.muted, true);
+        TextView version = label("v0.9.5\nICE CLIENT", 8, theme.muted, true);
         version.setGravity(Gravity.CENTER);
         version.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
         rail.addView(version, new LinearLayout.LayoutParams(-1, dp(40)));
@@ -651,6 +651,55 @@ public final class MainActivity extends Activity {
         add(section, 0, 0, 0, dp(7));
     }
 
+    private void showSignOutConfirmation() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(20), dp(10), dp(20), dp(8));
+        body.setBackground(panel(theme.surface, theme.stroke, 18));
+        addTo(body, label("Sign out of Ice Client?", 17, theme.text, true), 0, 0, 0, dp(7));
+        TextView message = label("This removes the saved Microsoft, Xbox and Minecraft Bedrock session from this device. You can sign in again at any time.", 10, theme.muted, false);
+        message.setLineSpacing(dp(2), 1f);
+        addTo(body, message, 0, 0, 0, dp(15));
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        TextView cancel = label("KEEP ACCOUNT", 9, theme.text, true);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
+        actions.addView(cancel, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        TextView confirm = label("SIGN OUT", 10, Color.WHITE, true);
+        confirm.setGravity(Gravity.CENTER);
+        confirm.setBackground(panel(0xFF8D4055, 0xFFB65B72, 10));
+        LinearLayout.LayoutParams confirmLp = new LinearLayout.LayoutParams(0, dp(42), 1f);
+        confirmLp.leftMargin = dp(8);
+        actions.addView(confirm, confirmLp);
+        addTo(body, actions, 0, 0, 0, 0);
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        confirm.setOnClickListener(v -> {
+            confirm.setEnabled(false);
+            cancelMicrosoftSignIn();
+            boolean cleared = MicrosoftAccountAuth.clearSession(this);
+            dialog.dismiss();
+            if (cleared) {
+                page = "ACCOUNTS";
+                prefs.edit().putString(KEY_PAGE, page).apply();
+                render();
+                Toast.makeText(this, "Signed out. You can connect another account.", Toast.LENGTH_SHORT).show();
+            } else {
+                renderPage();
+                new AlertDialog.Builder(this).setTitle("Could not fully sign out")
+                        .setMessage("Ice could not clear its encrypted account data. Please try again.")
+                        .setPositiveButton("OK", (d, w) -> d.dismiss()).show();
+            }
+        });
+        dialog.setView(body);
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(440)), -2);
+        }
+    }
+
     private void renderAccounts() {
         pageTitle("Accounts", "Connect your Microsoft account and complete Xbox + Minecraft Bedrock authentication.");
         LinearLayout microsoft = card();
@@ -666,18 +715,14 @@ public final class MainActivity extends Activity {
                     0, 0, 0, dp(7));
             addTo(microsoft, label("Microsoft authorization, Xbox profile and Minecraft Bedrock certificate are saved securely on this device.", 9, theme.muted, false),
                     0, 0, 0, dp(9));
-            TextView disconnect = smallAction("SIGN OUT", false);
-            addTo(microsoft, disconnect, 0, 0, 0, 0);
-            disconnect.setOnClickListener(v -> new AlertDialog.Builder(this)
-                    .setTitle("Sign out of Minecraft?")
-                    .setMessage("Ice will erase the encrypted Microsoft, Xbox and Minecraft session saved on this device.")
-                    .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss())
-                    .setPositiveButton("SIGN OUT", (dialog, which) -> {
-                        cancelMicrosoftSignIn();
-                        MicrosoftAccountAuth.clearSession(this);
-                        Toast.makeText(this, "Microsoft account signed out.", Toast.LENGTH_SHORT).show();
-                        render();
-                    }).show());
+            TextView disconnect = label("SIGN OUT  ↗", 10, 0xFFFFB4B4, true);
+            disconnect.setGravity(Gravity.CENTER);
+            disconnect.setPadding(dp(16), dp(11), dp(16), dp(11));
+            disconnect.setBackground(panel(0xFF351D2A, 0xFF8D4055, 11));
+            disconnect.setClickable(true);
+            disconnect.setFocusable(true);
+            addTo(microsoft, disconnect, 0, dp(3), 0, 0);
+            disconnect.setOnClickListener(v -> showSignOutConfirmation());
         } else {
             addTo(microsoft, label("Sign in using a one-time Microsoft code. Ice shows the code on its own screen, opens Microsoft's sign-in page, and waits for approval. After approval, Ice completes the Xbox and Minecraft Bedrock authentication automatically. Your Microsoft password is never entered into Ice.", 9, theme.muted, false),
                     0, dp(8), 0, dp(10));
@@ -803,55 +848,48 @@ public final class MainActivity extends Activity {
     }
 
     private void showMicrosoftDeviceCode(String verificationUri, String directVerificationUri, String userCode) {
-        LinearLayout codeScreen = new LinearLayout(this);
-        codeScreen.setOrientation(LinearLayout.VERTICAL);
-        codeScreen.setPadding(dp(17), dp(8), dp(17), dp(4));
-
-        addTo(codeScreen, label("MICROSOFT ACCOUNT", 8, theme.accent, true), 0, 0, 0, dp(5));
-        TextView heading = label("Finish signing in", 19, theme.text, true);
-        addTo(codeScreen, heading, 0, 0, 0, dp(4));
-        TextView instructions = label("Open Microsoft's sign-in page and enter this code. After you approve it, Ice will finish Xbox and Minecraft authentication here.", 9, theme.muted, false);
-        instructions.setLineSpacing(dp(1), 1f);
-        addTo(codeScreen, instructions, 0, 0, 0, dp(11));
-
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        screen.setPadding(dp(22), dp(18), dp(22), dp(18));
+        screen.setBackground(panel(theme.backgroundBottom, theme.stroke, 22));
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setOrientation(LinearLayout.HORIZONTAL);
+        brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView snowflake = label("❄", 28, theme.accent, true);
+        snowflake.setGravity(Gravity.CENTER);
+        snowflake.setBackground(panel(theme.surface, theme.stroke, 13));
+        brandRow.addView(snowflake, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout brandText = new LinearLayout(this);
+        brandText.setOrientation(LinearLayout.VERTICAL);
+        addTo(brandText, label("ICE CLIENT", 10, theme.accent, true), 0, 0, 0, dp(3));
+        addTo(brandText, label("MICROSOFT ACCOUNT LINK", 8, theme.muted, true), 0, 0, 0, 0);
+        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        brandLp.leftMargin = dp(11);
+        brandRow.addView(brandText, brandLp);
+        addTo(screen, brandRow, 0, 0, 0, dp(20));
+        addTo(screen, label("SECURE DEVICE SIGN-IN", 8, theme.accent, true), 0, 0, 0, dp(5));
+        addTo(screen, label("Finish signing in", 21, theme.text, true), 0, 0, 0, dp(6));
+        TextView explanation = label("Use Microsoft's official sign-in page to approve Ice Client. Keep this screen open while the connection is completed.", 10, theme.muted, false);
+        explanation.setLineSpacing(dp(2), 1f);
+        addTo(screen, explanation, 0, 0, 0, dp(17));
         LinearLayout codeCard = new LinearLayout(this);
         codeCard.setOrientation(LinearLayout.VERTICAL);
         codeCard.setGravity(Gravity.CENTER);
-        codeCard.setPadding(dp(15), dp(14), dp(15), dp(14));
-        GradientDrawable codeBackground = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{mixColor(theme.surface, theme.accent, 0.25f), theme.surface});
-        codeBackground.setCornerRadius(dp(16));
-        codeBackground.setStroke(dp(1), theme.accent);
-        codeCard.setBackground(codeBackground);
-        addTo(codeCard, label("YOUR LOGIN CODE", 8, theme.muted, true), 0, 0, 0, dp(7));
-        TextView code = label(userCode, 28, theme.text, true);
+        codeCard.setPadding(dp(16), dp(17), dp(16), dp(16));
+        codeCard.setBackground(panel(theme.surface, theme.accent, 16));
+        addTo(codeCard, label("YOUR ONE-TIME CODE", 8, theme.muted, true), 0, 0, 0, dp(9));
+        TextView code = label(userCode, 30, theme.text, true);
         code.setGravity(Gravity.CENTER);
-        code.setLetterSpacing(0.14f);
+        code.setLetterSpacing(0.12f);
         code.setSingleLine(true);
         code.setTextIsSelectable(true);
-        codeCard.addView(code, new LinearLayout.LayoutParams(-1, dp(46)));
-        addTo(codeScreen, codeCard, 0, 0, 0, dp(11));
-
-        TextView siteLabel = label(verificationUri, 10, theme.accent, true);
-        siteLabel.setGravity(Gravity.CENTER);
-        addTo(codeScreen, siteLabel, 0, 0, 0, dp(8));
-
-        TextView open = primaryAction("OPEN MICROSOFT LOGIN   ↗");
-        open.setTextSize(10);
-        codeScreen.addView(open, new LinearLayout.LayoutParams(-1, dp(43)));
-        open.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(directVerificationUri)));
-            } catch (RuntimeException error) {
-                Toast.makeText(this, "Could not open Microsoft's sign-in page.", Toast.LENGTH_LONG).show();
-            }
-        });
-
-        TextView copy = smallAction("COPY LOGIN CODE", false);
-        LinearLayout.LayoutParams copyLp = new LinearLayout.LayoutParams(-1, dp(38));
-        copyLp.topMargin = dp(7);
-        codeScreen.addView(copy, copyLp);
+        addTo(codeCard, code, 0, 0, 0, dp(7));
+        TextView copy = label("COPY CODE", 9, theme.accent, true);
+        copy.setGravity(Gravity.CENTER);
+        copy.setPadding(dp(12), dp(8), dp(12), dp(8));
+        copy.setBackground(panel(theme.raisedSurface, theme.stroke, 9));
+        copy.setClickable(true);
+        addTo(codeCard, copy, dp(24), 0, dp(24), 0);
         copy.setOnClickListener(v -> {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             if (clipboard != null) {
@@ -859,26 +897,36 @@ public final class MainActivity extends Activity {
                 Toast.makeText(this, "Login code copied.", Toast.LENGTH_SHORT).show();
             }
         });
-
+        addTo(screen, codeCard, 0, 0, 0, dp(14));
+        TextView open = primaryAction("CONTINUE TO MICROSOFT  ↗");
+        open.setTextSize(10);
+        screen.addView(open, new LinearLayout.LayoutParams(-1, dp(48)));
+        open.setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(directVerificationUri))); }
+            catch (RuntimeException error) { Toast.makeText(this, "Could not open Microsoft's sign-in page.", Toast.LENGTH_LONG).show(); }
+        });
+        TextView website = label(verificationUri, 9, theme.accent, true);
+        website.setGravity(Gravity.CENTER);
+        addTo(screen, website, 0, dp(9), 0, dp(4));
         LinearLayout status = new LinearLayout(this);
         status.setGravity(Gravity.CENTER);
-        status.setOrientation(LinearLayout.HORIZONTAL);
-        microsoftDeviceCodeStatus = label("●  Waiting for Microsoft approval…", 8, 0xFF63DDA0, true);
+        status.setPadding(dp(9), dp(10), dp(9), dp(10));
+        status.setBackground(panel(theme.surface, theme.stroke, 10));
+        microsoftDeviceCodeStatus = label("●  Waiting for Microsoft approval…", 9, 0xFF63DDA0, true);
         status.addView(microsoftDeviceCodeStatus);
-        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(-1, dp(33));
-        statusLp.topMargin = dp(5);
-        codeScreen.addView(status, statusLp);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Microsoft sign-in")
-                .setView(codeScreen)
-                .setNegativeButton("CANCEL", (d, w) -> cancelMicrosoftSignIn())
-                .create();
+        addTo(screen, status, 0, dp(8), 0, dp(7));
+        TextView safety = label("Your Microsoft password is entered only on Microsoft's website, never in Ice.", 8, theme.muted, false);
+        safety.setGravity(Gravity.CENTER);
+        addTo(screen, safety, 0, dp(3), 0, 0);
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
+        dialog.setView(screen);
+        dialog.setButton(AlertDialog.BUTTON_NEGATIVE, "CANCEL", (d, w) -> cancelMicrosoftSignIn());
         microsoftDeviceCodeDialog = dialog;
         dialog.setOnCancelListener(d -> cancelMicrosoftSignIn());
         dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(theme.muted);
         dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(480)), -2);
+        dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(460)), -2);
     }
 
     private void cancelMicrosoftSignIn() {
@@ -1705,7 +1753,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout about = card();
         rowTitle(about, "ICE CLIENT", "ANDROID FIRST");
-        addTo(about, label("Clean-room source • v0.9.4 • Real Microsoft + Bedrock sign-in", 9, theme.muted, false), 0, dp(6), 0, 0);
+        addTo(about, label("Clean-room source • v0.9.5 • Real Microsoft + Bedrock sign-in", 9, theme.muted, false), 0, dp(6), 0, 0);
         add(about, 0, 0, 0, dp(7));
     }
 

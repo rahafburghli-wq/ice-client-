@@ -244,15 +244,19 @@ public final class MicrosoftAccountAuth {
         return new String(plaintext, StandardCharsets.UTF_8);
     }
 
-    public static void clearSession(Context context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+    public static boolean clearSession(Context context) {
+        boolean preferencesCleared = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().clear().commit();
+        boolean keyCleared = false;
         try {
             KeyStore store = KeyStore.getInstance("AndroidKeyStore");
             store.load(null);
             if (store.containsAlias(KEYSTORE_ALIAS)) store.deleteEntry(KEYSTORE_ALIAS);
-        } catch (Exception ignored) {
-            // Preferences have already been cleared.
+            keyCleared = !store.containsAlias(KEYSTORE_ALIAS);
+        } catch (Exception error) {
+            keyCleared = false;
         }
+        return preferencesCleared && keyCleared;
     }
 
     public static String describeError(Throwable error) {
