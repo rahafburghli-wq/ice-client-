@@ -389,7 +389,7 @@ public final class MainActivity extends Activity {
                 moduleLayout = layout;
                 prefs.edit().putString(KEY_MODULE_LAYOUT, moduleLayout).apply();
                 selectedModuleId = "";
-                renderPage();
+                render();
             });
         }
         layoutScroll.addView(layoutOptions, new HorizontalScrollView.LayoutParams(-2, -1));
@@ -449,26 +449,31 @@ public final class MainActivity extends Activity {
         categoriesScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout categories = new LinearLayout(this);
         categories.setOrientation(LinearLayout.HORIZONTAL);
+        addCategoryChip(categories, "All");
         for (String category : IceModuleCatalog.CATEGORIES) {
-            TextView chip = label(category.toUpperCase(Locale.ROOT), 7,
-                    category.equals(selectedCategory) ? theme.backgroundBottom : theme.muted, true);
-            chip.setGravity(Gravity.CENTER);
-            chip.setPadding(dp(10), 0, dp(10), 0);
-            chip.setBackground(category.equals(selectedCategory)
-                    ? panel(theme.accent, theme.accent, 15)
-                    : panel(theme.surface, theme.stroke, 15));
-            LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(-2, dp(29));
-            chipLp.rightMargin = dp(5);
-            categories.addView(chip, chipLp);
-            chip.setOnClickListener(v -> {
-                haptic(v);
-                selectedCategory = category;
-                selectedModuleId = "";
-                renderPage();
-            });
+            addCategoryChip(categories, category);
         }
         categoriesScroll.addView(categories, new HorizontalScrollView.LayoutParams(-2, -1));
         add(categoriesScroll, 0, 0, 0, dp(6));
+    }
+
+    private void addCategoryChip(LinearLayout categories, String category) {
+        TextView chip = label(category.toUpperCase(Locale.ROOT), 7,
+                category.equals(selectedCategory) ? theme.backgroundBottom : theme.muted, true);
+        chip.setGravity(Gravity.CENTER);
+        chip.setPadding(dp(10), 0, dp(10), 0);
+        chip.setBackground(category.equals(selectedCategory)
+                ? panel(theme.accent, theme.accent, 15)
+                : panel(theme.surface, theme.stroke, 15));
+        LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(-2, dp(29));
+        chipLp.rightMargin = dp(5);
+        categories.addView(chip, chipLp);
+        chip.setOnClickListener(v -> {
+            haptic(v);
+            selectedCategory = category;
+            selectedModuleId = "";
+            renderPage();
+        });
     }
 
     private void renderModulesKeepingSearch() {
