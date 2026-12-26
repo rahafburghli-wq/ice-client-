@@ -32,7 +32,7 @@ The app does not start the standalone Minecraft Activity and does not request `S
 
 ## LeviMC and external package inspection
 
-The LeviMC page opens official web pages for the catalogue, Android launcher documentation and Android native-mod development guide. The archive inspector recognizes supported LeviLauncher Preloader manifests and basic LIP lip.toml metadata. It validates Android ARM64 ELF headers and reads module configuration schemas, but it does not resolve LIP dependencies, install package contents into a game instance, load native libraries or activate mods.
+The LeviMC page reads the official v4 JSON catalogue into an Ice-native searchable/filterable list, with cached offline fallback and package details. It does not open the external website as the main browsing surface. The archive inspector recognizes supported LeviLauncher Preloader manifests and basic LIP lip.toml metadata. It validates Android ARM64 ELF headers and reads module configuration schemas, but it does not resolve LIP dependencies, install package contents into a game instance, load native libraries or activate mods.
 
 ## Module status contract
 

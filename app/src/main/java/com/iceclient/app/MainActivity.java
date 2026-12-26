@@ -537,8 +537,8 @@ public final class MainActivity extends Activity {
         leviMcResults = new LinearLayout(this);
         leviMcResults.setOrientation(LinearLayout.VERTICAL);
         add(leviMcResults, 0, 0, 0, dp(8));
-        renderLeviMcResults();
         if (!leviMcLoading && !leviMcLoaded) loadLeviMcCatalog();
+        renderLeviMcResults();
     }
 
     private void loadLeviMcCatalog() {
@@ -1263,14 +1263,7 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss())
                 .setPositiveButton("DELETE", (dialog, which) -> {
                     try {
-                        File folder = libraryFolder(category).getCanonicalFile();
-                        File target = file.getCanonicalFile();
-                        if (!folder.equals(target.getParentFile()) || !target.isFile()) {
-                            throw new IOException("That file is not inside this Ice library section.");
-                        }
-                        if (!java.nio.file.Files.deleteIfExists(target.toPath())) {
-                            throw new IOException("The file no longer exists in this Ice library section.");
-                        }
+                        ImportedFileOperations.delete(libraryFolder(category), file);
                         if ("levipacks".equals(category)) {
                             externalPackFingerprint = "";
                             externalPacks.clear();

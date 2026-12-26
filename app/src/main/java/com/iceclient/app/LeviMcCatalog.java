@@ -142,7 +142,7 @@ public final class LeviMcCatalog {
             }
             if (mods.length() > 0 && result.isEmpty()) throw new IOException("LeviMC returned no readable projects.");
             return result;
-        } catch (JSONException | RuntimeException error) {
+        } catch (RuntimeException error) {
             throw new IOException("LeviMC returned invalid catalogue JSON.", error);
         }
     }

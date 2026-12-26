@@ -104,6 +104,10 @@ The Android shell now preserves its header/navigation hierarchy during normal pa
 
 ## LeviPack and LeviMC integration
 
+- ★ Native LeviMC catalogue screen backed by the official v4 JSON API, including offline cache, search, popularity/recent sorting, ARM64/client filters and package detail cards.
+- ★ Enabled and path-validated deletion for imported resource packs, behavior packs and LeviPacks.
+- The Play action no longer opens the standalone Minecraft app; it reports that the embedded runtime is still pending.
+
 - ★ Open the user's official installed Minecraft Bedrock/Preview app from Home (separate-app launch, not an embedded Ice runtime).
 - ★ LeviMC hub page links to the official catalogue, Android launcher guide and Android native-mod tutorial.
 - Inspect .levipack, .mcmod, .mcmodpack and ZIP archives without executing content; recognize Android Preloader manifests/config schemas, validate ARM64 ELF entry headers and read basic lip.toml package metadata.
