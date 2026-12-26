@@ -498,7 +498,7 @@ public final class MainActivity extends Activity {
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             return info.versionName == null ? "unknown" : info.versionName;
-        } catch (RuntimeException error) {
+        } catch (PackageManager.NameNotFoundException | RuntimeException error) {
             return "unknown";
         }
     }
