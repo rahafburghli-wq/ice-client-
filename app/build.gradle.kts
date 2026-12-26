@@ -8,8 +8,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "0.9.3-home-and-modules"
+        versionCode = 16
+        versionName = "0.9.4-real-bedrock-login"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
@@ -18,5 +18,6 @@ android {
     }
 }
 dependencies {
+    implementation("net.raphimc:MinecraftAuth:5.0.2")
     testImplementation("junit:junit:4.13.2")
 }

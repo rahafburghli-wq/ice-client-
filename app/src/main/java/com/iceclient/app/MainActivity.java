@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -67,7 +68,7 @@ public final class MainActivity extends Activity {
     private static final int MAX_ZIP_ENTRIES = 100_000;
     private static final int MODULES_PAGE_SIZE = 24;
     private static final String[] MODULE_LAYOUTS = {"Atlas", "LeviLauncher", "Flarial", "Blueberry", "Ice"};
-    private static final String[] PAGES = {"HOME", "MODULES", "THEMES", "FILES", "SETTINGS", "ABOUT"};
+    private static final String[] PAGES = {"HOME", "MODULES", "ACCOUNTS", "THEMES", "FILES", "SETTINGS", "ABOUT"};
 
     private SharedPreferences prefs;
     private IceTheme theme;
@@ -87,6 +88,7 @@ public final class MainActivity extends Activity {
     private volatile boolean cancelMicrosoftAuth;
     private Thread microsoftAuthThread;
     private AlertDialog microsoftDeviceCodeDialog;
+    private TextView microsoftDeviceCodeStatus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -262,7 +264,7 @@ public final class MainActivity extends Activity {
         navScroll.addView(navItems, new ScrollView.LayoutParams(-1, -2));
         rail.addView(navScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView version = label("v0.9.3\nICE CLIENT", 8, theme.muted, true);
+        TextView version = label("v0.9.4\nICE CLIENT", 8, theme.muted, true);
         version.setGravity(Gravity.CENTER);
         version.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
         rail.addView(version, new LinearLayout.LayoutParams(-1, dp(40)));
@@ -277,6 +279,7 @@ public final class MainActivity extends Activity {
     private String navGlyph(String item) {
         switch (item) {
             case "MODULES": return "✣";
+            case "ACCOUNTS": return "♙";
             case "THEMES": return "◉";
             case "SETTINGS": return "☷";
             case "FILES": return "▣";
@@ -288,6 +291,7 @@ public final class MainActivity extends Activity {
     private String navTitle(String item) {
         switch (item) {
             case "MODULES": return "Modules";
+            case "ACCOUNTS": return "Accounts";
             case "THEMES": return "Themes";
             case "SETTINGS": return "Settings";
             case "FILES": return "Files";
@@ -314,6 +318,15 @@ public final class MainActivity extends Activity {
         brand.addView(label("Ice Client", 23, theme.text, true));
         brand.addView(label("Play. Optimize. Enjoy.", 11, theme.muted, false));
         row.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView signIn = label(MicrosoftAccountAuth.isConnected(this) ? "Account" : "Sign in", 9, theme.text, true);
+        signIn.setGravity(Gravity.CENTER);
+        signIn.setContentDescription("Sign in to Microsoft or manage accounts");
+        signIn.setBackground(panel(theme.surface, theme.stroke, 12));
+        LinearLayout.LayoutParams signInLp = new LinearLayout.LayoutParams(dp(64), dp(40));
+        signInLp.leftMargin = dp(5);
+        row.addView(signIn, signInLp);
+        signIn.setOnClickListener(v -> changePage("ACCOUNTS"));
 
         TextView pro = label("♛  Pro", 11, 0xFFC58BFF, true);
         pro.setGravity(Gravity.CENTER);
@@ -471,8 +484,12 @@ public final class MainActivity extends Activity {
         installDetails.setGravity(Gravity.CENTER_VERTICAL);
 
         ImageView block = new ImageView(this);
-        block.setImageResource(R.drawable.grass_block);
-        block.setContentDescription("Minecraft grass block icon");
+        try {
+            block.setImageDrawable(getPackageManager().getApplicationIcon("com.mojang.minecraftpe"));
+        } catch (PackageManager.NameNotFoundException notInstalled) {
+            block.setImageResource(R.drawable.grass_block);
+        }
+        block.setContentDescription("Installed Minecraft Bedrock app icon");
         block.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams blockLp = new LinearLayout.LayoutParams(dp(82), dp(82));
         blockLp.rightMargin = dp(10);
@@ -635,44 +652,43 @@ public final class MainActivity extends Activity {
     }
 
     private void renderAccounts() {
-        pageTitle("Accounts", "Sign in with Microsoft to connect your Xbox account to Ice.");
+        pageTitle("Accounts", "Connect your Microsoft account and complete Xbox + Minecraft Bedrock authentication.");
         LinearLayout microsoft = card();
         boolean connected = MicrosoftAccountAuth.isConnected(this);
-        rowTitle(microsoft, "MICROSOFT / XBOX", connected ? "CONNECTED" : "NOT CONNECTED");
+        rowTitle(microsoft, "MICROSOFT / XBOX / MINECRAFT", connected ? "CONNECTED" : "NOT CONNECTED");
 
         if (connected) {
-            addTo(microsoft, label("Your Microsoft authorization is saved securely on this device. Xbox profile and Minecraft game-session validation are the next integration step.", 9, theme.muted, false), 0, dp(8), 0, dp(9));
-            TextView disconnect = smallAction("DISCONNECT ACCOUNT", false);
+            String minecraftName = MicrosoftAccountAuth.getMinecraftName(this);
+            String gamertag = MicrosoftAccountAuth.getGamertag(this);
+            addTo(microsoft, label("Minecraft profile: " + safeAccountLabel(minecraftName), 11, theme.text, true),
+                    0, dp(8), 0, dp(4));
+            addTo(microsoft, label("Xbox gamertag: " + safeAccountLabel(gamertag), 9, theme.muted, false),
+                    0, 0, 0, dp(7));
+            addTo(microsoft, label("Microsoft authorization, Xbox profile and Minecraft Bedrock certificate are saved securely on this device.", 9, theme.muted, false),
+                    0, 0, 0, dp(9));
+            TextView disconnect = smallAction("SIGN OUT", false);
             addTo(microsoft, disconnect, 0, 0, 0, 0);
             disconnect.setOnClickListener(v -> new AlertDialog.Builder(this)
-                    .setTitle("Disconnect Microsoft account?")
-                    .setMessage("Ice will erase the encrypted Microsoft refresh token from this device.")
+                    .setTitle("Sign out of Minecraft?")
+                    .setMessage("Ice will erase the encrypted Microsoft, Xbox and Minecraft session saved on this device.")
                     .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss())
-                    .setPositiveButton("DISCONNECT", (dialog, which) -> {
+                    .setPositiveButton("SIGN OUT", (dialog, which) -> {
                         cancelMicrosoftSignIn();
                         MicrosoftAccountAuth.clearSession(this);
-                        Toast.makeText(this, "Microsoft account disconnected.", Toast.LENGTH_SHORT).show();
-                        renderPage();
+                        Toast.makeText(this, "Microsoft account signed out.", Toast.LENGTH_SHORT).show();
+                        render();
                     }).show());
         } else {
-            addTo(microsoft, label("Connect using Microsoft's secure device-code sign-in. Ice will show a code; open Microsoft's website, enter that code and sign in there. Your Microsoft password is never entered into Ice.", 9, theme.muted, false), 0, dp(8), 0, dp(10));
+            addTo(microsoft, label("Sign in using a one-time Microsoft code. Ice shows the code on its own screen, opens Microsoft's sign-in page, and waits for approval. After approval, Ice completes the Xbox and Minecraft Bedrock authentication automatically. Your Microsoft password is never entered into Ice.", 9, theme.muted, false),
+                    0, dp(8), 0, dp(10));
 
             TextView connect = primaryAction("SIGN IN WITH MICROSOFT   ↗");
             connect.setTextSize(11);
-            addTo(microsoft, connect, 0, 0, 0, dp(7));
-            connect.setOnClickListener(v -> {
-                String clientId = MicrosoftAccountAuth.getClientId(this);
-                if (!isValidMicrosoftClientId(clientId)) {
-                    showMicrosoftClientIdSetup();
-                    return;
-                }
-                startMicrosoftSignIn(clientId);
-            });
+            addTo(microsoft, connect, 0, 0, 0, dp(5));
+            connect.setOnClickListener(v -> startMicrosoftSignIn());
 
-            TextView setup = smallAction("ONE-TIME APP SETUP", false);
-            addTo(microsoft, setup, 0, 0, 0, 0);
-            setup.setOnClickListener(v -> showMicrosoftClientIdSetup());
-            addTo(microsoft, label("You only need the Ice app ID once. After setup, normal sign-in is just one tap.", 8, theme.muted, false), 0, dp(6), 0, 0);
+            addTo(microsoft, label("No app registration, client ID or password setup is required.", 8, theme.accent, false),
+                    0, dp(4), 0, 0);
         }
         add(microsoft, 0, 0, 0, dp(7));
 
@@ -680,7 +696,8 @@ public final class MainActivity extends Activity {
         Set<String> accounts = new HashSet<>(prefs.getStringSet(KEY_LOCAL_ACCOUNTS, new HashSet<>()));
         String active = prefs.getString(KEY_ACTIVE_ACCOUNT, "");
         rowTitle(local, "LOCAL PROFILES", accounts.size() + " SAVED");
-        addTo(local, label("Local profiles are display/profile presets only. They do not sign in to Microsoft or unlock online play.", 9, theme.muted, false), 0, dp(6), 0, dp(8));
+        addTo(local, label("Local profiles are interface presets only. The Microsoft account above is the real Xbox and Minecraft sign-in.", 9, theme.muted, false),
+                0, dp(6), 0, dp(8));
         TextView addProfile = smallAction("＋  ADD LOCAL PROFILE", true);
         addTo(local, addProfile, 0, 0, 0, dp(5));
         addProfile.setOnClickListener(v -> showAddLocalProfile());
@@ -711,159 +728,81 @@ public final class MainActivity extends Activity {
         }
         add(local, 0, 0, 0, dp(7));
     }
-    private boolean isValidMicrosoftClientId(String value) {
-        try {
-            return UUID.fromString(value).toString().equalsIgnoreCase(value);
-        } catch (IllegalArgumentException error) {
-            return false;
-        }
+
+    private String safeAccountLabel(String value) {
+        return value == null || value.trim().isEmpty() ? "Not available" : value.trim();
     }
 
-    private void showMicrosoftClientIdSetup() {
-        LinearLayout contentView = new LinearLayout(this);
-        contentView.setOrientation(LinearLayout.VERTICAL);
-        contentView.setPadding(dp(17), dp(8), dp(17), dp(4));
-        addTo(contentView, label("This is a one-time setup for the Ice app. It is a public Application (client) ID, not your Microsoft password or a client secret.", 9, theme.muted, false), 0, 0, 0, dp(9));
-
-        EditText clientIdInput = new EditText(this);
-        clientIdInput.setSingleLine(true);
-        clientIdInput.setTextSize(11);
-        clientIdInput.setTextColor(theme.text);
-        clientIdInput.setHintTextColor(theme.muted);
-        clientIdInput.setHint("Ice Application (client) ID");
-        clientIdInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
-        clientIdInput.setPadding(dp(11), dp(7), dp(11), dp(7));
-        clientIdInput.setText(MicrosoftAccountAuth.getClientId(this));
-        clientIdInput.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
-        addTo(contentView, clientIdInput, 0, 0, 0, dp(8));
-
-        TextView instructions = label("Register Ice as a public client in Microsoft Entra, allow personal Microsoft accounts and enable public client flows. Copy its Application (client) ID here. No client secret is needed for device-code sign-in.", 8, theme.muted, false);
-        instructions.setLineSpacing(dp(1), 1f);
-        addTo(contentView, instructions, 0, 0, 0, dp(7));
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("One-time Microsoft setup")
-                .setView(contentView)
-                .setPositiveButton("SAVE APP ID", null)
-                .setNeutralButton("OPEN ENTRA", (d, w) -> {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://entra.microsoft.com")));
-                    } catch (RuntimeException error) {
-                        Toast.makeText(this, "Could not open Microsoft Entra.", Toast.LENGTH_LONG).show();
-                    }
-                })
-                .setNegativeButton("CANCEL", (d, w) -> d.dismiss())
-                .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String value = clientIdInput.getText() == null ? "" : clientIdInput.getText().toString().trim();
-            if (!isValidMicrosoftClientId(value)) {
-                clientIdInput.setError("Enter a valid Application (client) ID.");
-                return;
-            }
-            MicrosoftAccountAuth.saveClientId(this, value);
-            dialog.dismiss();
-            Toast.makeText(this, "Ice sign-in configured. You can now sign in with one tap.", Toast.LENGTH_LONG).show();
-            renderPage();
-        }));
-        dialog.show();
-    }
-
-    private void showMicrosoftRegistrationHelp() {
-        new AlertDialog.Builder(this)
-                .setTitle("Prepare Microsoft sign-in for Ice")
-                .setMessage("1. Open entra.microsoft.com in your browser and go to App registrations > New registration.\n\n2. Name it Ice Client. Set Supported account types to accounts in any organizational directory and personal Microsoft accounts.\n\n3. Open Authentication > Advanced settings and enable Allow public client flows. Save.\n\n4. Copy the Application (client) ID from the Overview page and paste it into Ice.\n\nIce uses Microsoft's device-code sign-in, so no redirect URI or client secret is needed. Never paste your Microsoft password or a client secret into Ice.")
-                .setPositiveButton("OPEN MICROSOFT ENTRA", (dialog, which) -> {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://entra.microsoft.com")));
-                    } catch (RuntimeException error) {
-                        Toast.makeText(this, "Could not open Microsoft Entra in a browser.", Toast.LENGTH_LONG).show();
-                    }
-                })
-                .setNegativeButton("CLOSE", (dialog, which) -> dialog.dismiss())
-                .show();
-    }
-
-    private void startMicrosoftSignIn(String clientId) {
+    private void startMicrosoftSignIn() {
+        cancelMicrosoftSignIn();
         cancelMicrosoftAuth = false;
         AlertDialog loading = new AlertDialog.Builder(this)
                 .setTitle("Microsoft sign-in")
-                .setMessage("Requesting a secure sign-in code from Microsoft…")
+                .setMessage("Connecting to Microsoft's secure device-code sign-in…")
                 .setNegativeButton("CANCEL", (dialog, which) -> cancelMicrosoftSignIn())
                 .create();
         loading.show();
 
         microsoftAuthThread = new Thread(() -> {
             try {
-                JSONObject device = MicrosoftAccountAuth.requestDeviceCode(clientId);
-                String deviceCode = device.optString("device_code", "");
-                String userCode = device.optString("user_code", "");
-                String verificationUri = device.optString("verification_uri", "https://microsoft.com/devicelogin");
-                int expiresIn = Math.max(60, device.optInt("expires_in", 900));
-                int interval = Math.max(1, device.optInt("interval", 5));
-                if (deviceCode.isEmpty() || userCode.isEmpty()) {
-                    throw new IOException("Microsoft did not return a usable device sign-in code.");
-                }
+                MicrosoftAccountAuth.loginWithDeviceCode(
+                        getApplicationContext(),
+                        deviceCode -> runOnUiThread(() -> {
+                            if (loading.isShowing()) loading.dismiss();
+                            if (!cancelMicrosoftAuth && !isFinishing()) {
+                                showMicrosoftDeviceCode(
+                                        deviceCode.getVerificationUri(),
+                                        deviceCode.getDirectVerificationUri(),
+                                        deviceCode.getUserCode()
+                                );
+                            }
+                        }),
+                        status -> runOnUiThread(() -> {
+                            if (microsoftDeviceCodeStatus != null
+                                    && microsoftDeviceCodeDialog != null
+                                    && microsoftDeviceCodeDialog.isShowing()) {
+                                microsoftDeviceCodeStatus.setText(status);
+                            } else if (loading.isShowing()) {
+                                loading.setMessage(status);
+                            }
+                        }),
+                        () -> cancelMicrosoftAuth || Thread.currentThread().isInterrupted()
+                );
 
-                runOnUiThread(() -> {
-                    if (loading.isShowing()) loading.dismiss();
-                    if (!cancelMicrosoftAuth && !isFinishing()) {
-                        showMicrosoftDeviceCode(verificationUri, userCode);
-                    }
-                });
-
-                long deadline = System.currentTimeMillis() + expiresIn * 1000L;
-                while (!cancelMicrosoftAuth && System.currentTimeMillis() < deadline) {
-                    Thread.sleep(interval * 1000L);
-                    if (cancelMicrosoftAuth) return;
-                    JSONObject token = MicrosoftAccountAuth.pollForToken(clientId, deviceCode);
-                    String error = token.optString("error", "");
-                    if ("authorization_pending".equals(error)) continue;
-                    if ("slow_down".equals(error)) {
-                        interval += 5;
-                        continue;
-                    }
-                    if (!error.isEmpty()) throw new IOException(token.optString("error_description", error));
-                    String refreshToken = token.optString("refresh_token", "");
-                    if (refreshToken.isEmpty()) {
-                        throw new IOException("Microsoft sign-in completed without an offline refresh token. Check that offline_access is enabled for the app.");
-                    }
-                    MicrosoftAccountAuth.saveSession(this, clientId, refreshToken);
-                    runOnUiThread(() -> {
-                        if (microsoftDeviceCodeDialog != null && microsoftDeviceCodeDialog.isShowing()) {
-                            microsoftDeviceCodeDialog.dismiss();
-                        }
-                        if (!isFinishing()) {
-                            Toast.makeText(this, "Microsoft account connected.", Toast.LENGTH_LONG).show();
-                            renderPage();
-                        }
-                    });
-                    return;
-                }
-                if (!cancelMicrosoftAuth) throw new IOException("The Microsoft sign-in code expired. Start sign-in again.");
-            } catch (InterruptedException ignored) {
-                Thread.currentThread().interrupt();
-            } catch (Exception error) {
-                String message = error.getMessage() == null ? "Microsoft sign-in could not be completed." : error.getMessage();
-                if (message.length() > 260) message = message.substring(0, 260);
-                final String safeMessage = message;
                 runOnUiThread(() -> {
                     if (loading.isShowing()) loading.dismiss();
                     if (microsoftDeviceCodeDialog != null && microsoftDeviceCodeDialog.isShowing()) {
                         microsoftDeviceCodeDialog.dismiss();
                     }
+                    microsoftDeviceCodeStatus = null;
+                    if (!isFinishing() && !cancelMicrosoftAuth) {
+                        Toast.makeText(this, "Microsoft, Xbox and Minecraft Bedrock connected.", Toast.LENGTH_LONG).show();
+                        render();
+                    }
+                });
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (Exception error) {
+                String message = MicrosoftAccountAuth.describeError(error);
+                runOnUiThread(() -> {
+                    if (loading.isShowing()) loading.dismiss();
+                    if (microsoftDeviceCodeDialog != null && microsoftDeviceCodeDialog.isShowing()) {
+                        microsoftDeviceCodeDialog.dismiss();
+                    }
+                    microsoftDeviceCodeStatus = null;
                     if (!cancelMicrosoftAuth && !isFinishing()) {
                         new AlertDialog.Builder(this)
                                 .setTitle("Microsoft sign-in failed")
-                                .setMessage(safeMessage)
+                                .setMessage(message)
                                 .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
                     }
                 });
             }
-        }, "ice-microsoft-device-auth");
+        }, "ice-minecraft-bedrock-auth");
         microsoftAuthThread.start();
     }
 
-    private void showMicrosoftDeviceCode(String verificationUri, String userCode) {
+    private void showMicrosoftDeviceCode(String verificationUri, String directVerificationUri, String userCode) {
         LinearLayout codeScreen = new LinearLayout(this);
         codeScreen.setOrientation(LinearLayout.VERTICAL);
         codeScreen.setPadding(dp(17), dp(8), dp(17), dp(4));
@@ -871,7 +810,7 @@ public final class MainActivity extends Activity {
         addTo(codeScreen, label("MICROSOFT ACCOUNT", 8, theme.accent, true), 0, 0, 0, dp(5));
         TextView heading = label("Finish signing in", 19, theme.text, true);
         addTo(codeScreen, heading, 0, 0, 0, dp(4));
-        TextView instructions = label("Open the Microsoft sign-in page and enter this code. Complete sign-in on Microsoft's website.", 9, theme.muted, false);
+        TextView instructions = label("Open Microsoft's sign-in page and enter this code. After you approve it, Ice will finish Xbox and Minecraft authentication here.", 9, theme.muted, false);
         instructions.setLineSpacing(dp(1), 1f);
         addTo(codeScreen, instructions, 0, 0, 0, dp(11));
 
@@ -903,7 +842,7 @@ public final class MainActivity extends Activity {
         codeScreen.addView(open, new LinearLayout.LayoutParams(-1, dp(43)));
         open.setOnClickListener(v -> {
             try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(verificationUri)));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(directVerificationUri)));
             } catch (RuntimeException error) {
                 Toast.makeText(this, "Could not open Microsoft's sign-in page.", Toast.LENGTH_LONG).show();
             }
@@ -924,8 +863,8 @@ public final class MainActivity extends Activity {
         LinearLayout status = new LinearLayout(this);
         status.setGravity(Gravity.CENTER);
         status.setOrientation(LinearLayout.HORIZONTAL);
-        TextView waiting = label("●  Waiting for Microsoft approval…", 8, 0xFF63DDA0, true);
-        status.addView(waiting);
+        microsoftDeviceCodeStatus = label("●  Waiting for Microsoft approval…", 8, 0xFF63DDA0, true);
+        status.addView(microsoftDeviceCodeStatus);
         LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(-1, dp(33));
         statusLp.topMargin = dp(5);
         codeScreen.addView(status, statusLp);
@@ -936,16 +875,19 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("CANCEL", (d, w) -> cancelMicrosoftSignIn())
                 .create();
         microsoftDeviceCodeDialog = dialog;
+        dialog.setOnCancelListener(d -> cancelMicrosoftSignIn());
         dialog.show();
         dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(480)), -2);
     }
+
     private void cancelMicrosoftSignIn() {
         cancelMicrosoftAuth = true;
         if (microsoftAuthThread != null) microsoftAuthThread.interrupt();
         if (microsoftDeviceCodeDialog != null && microsoftDeviceCodeDialog.isShowing()) {
             microsoftDeviceCodeDialog.dismiss();
         }
+        microsoftDeviceCodeStatus = null;
     }
 
     private void confirmDeleteImportedFile(File file, String category) {
@@ -1763,7 +1705,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout about = card();
         rowTitle(about, "ICE CLIENT", "ANDROID FIRST");
-        addTo(about, label("Clean-room source • v0.9.3 • Liquid Glass and Crimson included", 9, theme.muted, false), 0, dp(6), 0, 0);
+        addTo(about, label("Clean-room source • v0.9.4 • Real Microsoft + Bedrock sign-in", 9, theme.muted, false), 0, dp(6), 0, 0);
         add(about, 0, 0, 0, dp(7));
     }
 
