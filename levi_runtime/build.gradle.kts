@@ -12,15 +12,16 @@ android {
 
     defaultConfig {
         minSdk = 28
-        targetSdk = 35
         ndk {
             abiFilters += setOf("arm64-v8a")
         }
-        buildConfigField("String", "CURSEFORGE_API_KEY", "\"\")
+        buildConfigField("String", "CURSEFORGE_API_KEY", "\"\"")
         buildConfigField("long", "DISCORD_APPLICATION_ID", "0L")
-        buildConfigField("String", "DISCORD_LARGE_IMAGE", "\"\")
+        buildConfigField("String", "DISCORD_LARGE_IMAGE", "\"\"")
         buildConfigField("boolean", "SKIP_PLAY_STORE_CHECK", "false")
         buildConfigField("boolean", "IS_BETA", "false")
+        buildConfigField("String", "VERSION_NAME", "\"0.9.15-levi-runtime\"")
+        buildConfigField("int", "VERSION_CODE", "27")
         externalNativeBuild {
             cmake {
                 arguments += "-DANDROID_STL=c++_shared"
@@ -37,11 +38,7 @@ android {
     sourceSets {
         getByName("main") {
             manifest.srcFile(leviRoot.resolve("app/src/main/AndroidManifest.xml"))
-            java.srcDirs(
-                "src/main/java",
-                leviRoot.resolve("app/src/main/java")
-            )
-            java.exclude("**/MinecraftProcessRestarter.kt")
+            java.srcDirs(leviRoot.resolve("app/src/main/java"))
             res.setSrcDirs(listOf(leviRoot.resolve("app/src/main/res")))
             assets.setSrcDirs(listOf(
                 leviRoot.resolve("app/src/main/assets"),
