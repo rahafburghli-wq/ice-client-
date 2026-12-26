@@ -8,8 +8,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "0.8.0-library-and-microsoft-auth-alpha"
+        versionCode = 12
+        versionName = "0.9.0-consistent-themed-ui-alpha"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {

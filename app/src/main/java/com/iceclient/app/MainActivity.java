@@ -71,7 +71,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private IceTheme theme;
     private LinearLayout content;
-    private final Map<String, TextView> navigationButtons = new HashMap<>();
+    private final Map<String, LinearLayout> navigationButtons = new HashMap<>();
     private String page = "HOME";
     private String selectedCategory = "All";
     private String moduleQuery = "";
@@ -143,7 +143,7 @@ public final class MainActivity extends Activity {
         shellLp.topMargin = dp(5);
         root.addView(shell, shellLp);
 
-        int navigationWidth = getResources().getConfiguration().screenWidthDp < 400 ? 84 : 106;
+        int navigationWidth = getResources().getConfiguration().screenWidthDp < 400 ? 112 : 122;
         shell.addView(buildNavigationRail(), new LinearLayout.LayoutParams(dp(navigationWidth), -1));
 
         View divider = new View(this);
@@ -170,18 +170,33 @@ public final class MainActivity extends Activity {
         renderPage();
     }
 
-        private void applySystemBars() {
+    private void applySystemBars() {
         Window window = getWindow();
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+                | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         window.setStatusBarColor(theme.backgroundTop);
         window.setNavigationBarColor(theme.backgroundBottom);
         if (Build.VERSION.SDK_INT >= 29) {
             window.setNavigationBarContrastEnforced(false);
             window.setStatusBarContrastEnforced(false);
         }
-        window.getDecorView().setSystemUiVisibility(0);
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.hide(android.view.WindowInsets.Type.statusBars()
+                        | android.view.WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(
+                        android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            int flags = View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+            window.getDecorView().setSystemUiVisibility(flags);
+        }
     }
-
     private void applyKeepAwake() {
         if (prefs.getBoolean(KEY_KEEP_AWAKE, false)) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -204,8 +219,9 @@ public final class MainActivity extends Activity {
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        rail.setPadding(dp(5), dp(6), dp(5), dp(6));
-        rail.setBackground(panel(theme.surface, theme.stroke, 18));
+        rail.setPadding(dp(6), dp(7), dp(6), dp(7));
+        rail.setBackground(panel(mixColor(theme.surface, theme.backgroundBottom, 0.16f),
+                theme.stroke, 18));
 
         ScrollView navScroll = new ScrollView(this);
         navScroll.setFillViewport(false);
@@ -214,18 +230,29 @@ public final class MainActivity extends Activity {
         navItems.setOrientation(LinearLayout.VERTICAL);
         for (String item : PAGES) {
             boolean selected = item.equals(page);
-            TextView nav = label(navLabel(item), 13,
-                    selected ? 0xFF06182C : theme.muted, true);
+            LinearLayout nav = new LinearLayout(this);
+            nav.setOrientation(LinearLayout.HORIZONTAL);
             nav.setGravity(Gravity.CENTER_VERTICAL);
-            nav.setPadding(dp(10), 0, dp(3), 0);
-            nav.setMinHeight(dp(47));
-            nav.setBackground(selected
-                    ? panel(theme.accent, theme.accent, 12)
-                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 12));
-            LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(47));
-            navLp.topMargin = dp(5);
+            nav.setPadding(dp(10), 0, dp(5), 0);
+            nav.setBackground(navigationBackground(selected));
+
+            TextView glyph = label(navGlyph(item), 19, selected ? theme.accent : theme.muted, true);
+            glyph.setGravity(Gravity.CENTER);
+            nav.addView(glyph, new LinearLayout.LayoutParams(dp(27), -1));
+
+            TextView title = label(navTitle(item), 11, theme.text, selected);
+            title.setSingleLine(true);
+            title.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -1, 1f);
+            titleLp.leftMargin = dp(7);
+            nav.addView(title, titleLp);
+
+            LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(48));
+            navLp.topMargin = dp(6);
             navItems.addView(nav, navLp);
             navigationButtons.put(item, nav);
+            nav.setClickable(true);
+            nav.setFocusable(true);
             nav.setOnClickListener(v -> {
                 haptic(v);
                 changePage(item);
@@ -234,24 +261,39 @@ public final class MainActivity extends Activity {
         navScroll.addView(navItems, new ScrollView.LayoutParams(-1, -2));
         rail.addView(navScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView version = label("v0.5\nICE CLIENT", 8, theme.muted, true);
+        TextView version = label("v0.9.0\nICE CLIENT", 8, theme.muted, true);
         version.setGravity(Gravity.CENTER);
         version.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
-        rail.addView(version, new LinearLayout.LayoutParams(-1, dp(38)));
+        rail.addView(version, new LinearLayout.LayoutParams(-1, dp(40)));
         return rail;
     }
 
-        private String navLabel(String item) {
+    private GradientDrawable navigationBackground(boolean selected) {
+        int fill = selected ? mixColor(theme.surface, theme.accent, 0.20f) : Color.TRANSPARENT;
+        return panel(fill, selected ? theme.accent : Color.TRANSPARENT, 12);
+    }
+
+    private String navGlyph(String item) {
         switch (item) {
-            case "MODULES": return "✣   Modules";
-            case "THEMES": return "◉   Themes";
-            case "SETTINGS": return "☷   Settings";
-            case "FILES": return "▣   Files";
-            case "ABOUT": return "ⓘ   About";
-            default: return "⌂   Home";
+            case "MODULES": return "✣";
+            case "THEMES": return "◉";
+            case "SETTINGS": return "☷";
+            case "FILES": return "▣";
+            case "ABOUT": return "ⓘ";
+            default: return "⌂";
         }
     }
 
+    private String navTitle(String item) {
+        switch (item) {
+            case "MODULES": return "Modules";
+            case "THEMES": return "Themes";
+            case "SETTINGS": return "Settings";
+            case "FILES": return "Files";
+            case "ABOUT": return "About";
+            default: return "Home";
+        }
+    }
     private View buildHeader() {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -377,7 +419,7 @@ public final class MainActivity extends Activity {
         View scrim = new View(this);
         GradientDrawable scrimGradient = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xF5081428, 0xE0081428, 0x48101B36});
+                new int[]{0xF5081428, withAlpha(theme.accent, 0x26), withAlpha(theme.accentSoft, 0x58)});
         scrimGradient.setCornerRadius(dp(18));
         scrim.setBackground(scrimGradient);
         hero.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
@@ -573,7 +615,7 @@ public final class MainActivity extends Activity {
         button.setGravity(Gravity.CENTER);
         GradientDrawable gradient = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFF29B8F5, 0xFF365BFA});
+                new int[]{mixColor(theme.accent, Color.WHITE, 0.18f), theme.accent});
         gradient.setCornerRadius(dp(13));
         gradient.setStroke(dp(1), 0x663CA9FF);
         button.setBackground(gradient);
@@ -1257,6 +1299,7 @@ public final class MainActivity extends Activity {
     }
 
         private void renderModules() {
+        pageTitle("Modules", "Browse the Ice feature library and choose how your module menu is arranged.");
         TextView layoutTitle = label("MENU LAYOUT", 8, theme.accent, true);
         add(layoutTitle, 0, 0, 0, dp(4));
 
@@ -1685,6 +1728,7 @@ public final class MainActivity extends Activity {
     }
 
         private void renderSettings() {
+        pageTitle("Settings", "Customize the Ice launcher experience and review runtime status.");
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout app = card();
@@ -1734,29 +1778,90 @@ public final class MainActivity extends Activity {
     }
 
     private void pageTitle(String title, String subtitle) {
-        add(label(title, 17, theme.text, true), 0, 0, 0, dp(2));
-        add(label(subtitle, 8, theme.muted, false), 0, 0, 0, dp(7));
+        LinearLayout banner = new LinearLayout(this);
+        banner.setOrientation(LinearLayout.HORIZONTAL);
+        banner.setGravity(Gravity.CENTER_VERTICAL);
+        banner.setPadding(dp(12), dp(9), dp(12), dp(9));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{mixColor(theme.surface, theme.accent, 0.22f),
+                        mixColor(theme.surface, theme.backgroundBottom, 0.10f),
+                        theme.surface});
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(1), theme.stroke);
+        banner.setBackground(background);
+
+        FrameLayout iconTile = new FrameLayout(this);
+        iconTile.setBackground(panel(mixColor(theme.accentSoft, theme.accent, 0.22f),
+                theme.accent, 12));
+        TextView icon = label(pageGlyph(title), 22, theme.accent, true);
+        icon.setGravity(Gravity.CENTER);
+        iconTile.addView(icon, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        iconLp.rightMargin = dp(11);
+        banner.addView(iconTile, iconLp);
+
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setGravity(Gravity.CENTER_VERTICAL);
+        words.addView(label(title, 17, theme.text, true));
+        TextView detail = label(subtitle, 9, theme.muted, false);
+        detail.setMaxLines(2);
+        detail.setLineSpacing(dp(1), 1.0f);
+        words.addView(detail, new LinearLayout.LayoutParams(-1, -2));
+        banner.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView themeBadge = label(theme.name.toUpperCase(Locale.ROOT), 7, theme.accent, true);
+        themeBadge.setGravity(Gravity.CENTER);
+        themeBadge.setPadding(dp(8), dp(6), dp(8), dp(6));
+        themeBadge.setBackground(panel(mixColor(theme.surface, theme.accent, 0.16f),
+                theme.stroke, 10));
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(-2, -2);
+        badgeLp.leftMargin = dp(8);
+        banner.addView(themeBadge, badgeLp);
+
+        add(banner, 0, 0, 0, dp(9));
     }
 
+    private String pageGlyph(String title) {
+        String value = title == null ? "" : title.toLowerCase(Locale.ROOT);
+        if (value.contains("module")) return "✣";
+        if (value.contains("theme")) return "◉";
+        if (value.contains("file") || value.contains("library")) return "▣";
+        if (value.contains("account")) return "♙";
+        if (value.contains("setting")) return "⚙";
+        if (value.contains("about")) return "ⓘ";
+        return "❄";
+    }
     private void rowTitle(LinearLayout parent, String left, String right) {
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = label(left, 10, theme.text, true);
+        TextView title = label(left, 11, theme.text, true);
         line.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        line.addView(label(right, 7, theme.accent, true));
+        TextView status = label(right, 7, theme.accent, true);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(dp(7), dp(4), dp(7), dp(4));
+        status.setBackground(panel(mixColor(theme.surface, theme.accent, 0.14f),
+                theme.stroke, 8));
+        line.addView(status);
         parent.addView(line);
     }
 
     private LinearLayout card() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(12), dp(11), dp(12), dp(11));
-        box.setBackground(panel(theme.surface, theme.stroke, 16));
+        box.setPadding(dp(13), dp(12), dp(13), dp(12));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{mixColor(theme.surface, theme.accent, theme.glass ? 0.14f : 0.09f),
+                        theme.surface});
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(1), theme.stroke);
+        box.setBackground(background);
         if (Build.VERSION.SDK_INT >= 21) box.setElevation(dp(3));
         return box;
     }
-
     private TextView smallAction(String text, boolean enabled) {
         TextView button = label(text, 8, enabled ? theme.backgroundBottom : theme.muted, true);
         button.setGravity(Gravity.CENTER);
@@ -1774,6 +1879,19 @@ public final class MainActivity extends Activity {
         view.setTextSize(sizeSp);
         view.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
         return view;
+    }
+
+    private int mixColor(int from, int to, float amount) {
+        float t = Math.max(0f, Math.min(1f, amount));
+        int a = Math.round(Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * t);
+        int r = Math.round(Color.red(from) + (Color.red(to) - Color.red(from)) * t);
+        int g = Math.round(Color.green(from) + (Color.green(to) - Color.green(from)) * t);
+        int b = Math.round(Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t);
+        return Color.argb(a, r, g, b);
+    }
+
+    private int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
     }
 
     private GradientDrawable panel(int color, int stroke, int radiusDp) {
@@ -1797,16 +1915,18 @@ public final class MainActivity extends Activity {
     }
 
     private void updateNavigationSelection() {
-        for (Map.Entry<String, TextView> entry : navigationButtons.entrySet()) {
+        for (Map.Entry<String, LinearLayout> entry : navigationButtons.entrySet()) {
             boolean selected = entry.getKey().equals(page);
-            TextView nav = entry.getValue();
-            nav.setTextColor(selected ? 0xFF06182C : theme.muted);
-            nav.setBackground(selected
-                    ? panel(theme.accent, theme.accent, 12)
-                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 12));
+            LinearLayout nav = entry.getValue();
+            nav.setBackground(navigationBackground(selected));
+            if (nav.getChildCount() >= 2) {
+                ((TextView) nav.getChildAt(0)).setTextColor(selected ? theme.accent : theme.muted);
+                ((TextView) nav.getChildAt(1)).setTextColor(theme.text);
+                ((TextView) nav.getChildAt(1)).setTypeface(Typeface.DEFAULT,
+                        selected ? Typeface.BOLD : Typeface.NORMAL);
+            }
         }
     }
-
     private void changePage(String next) {
         String target = isKnownPage(next) ? next : "HOME";
         if (target.equals(page)) return;

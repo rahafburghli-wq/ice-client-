@@ -9,6 +9,9 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 - Hero landscape banner, installation panel and 2×2 Quick Tools card.
 - Featured theme tiles and Android/device status footer.
 - Five selectable module-menu layouts and twenty persistent themes.
+- All secondary pages share a theme-aware hero banner, glass-panel card system and accent styling with Home.
+- The navigation rail uses single-line icon/label rows, a restrained selected outline and immersive landscape presentation.
+- Theme accents update primary buttons, page banners, card highlights and navigation selection consistently.
 
 ## Accounts
 
