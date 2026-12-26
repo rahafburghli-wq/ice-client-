@@ -120,22 +120,119 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        theme = IceTheme.find(prefs.getString(KEY_THEME, "Liquid Glass"));
-        moduleLayout = validModuleLayout(prefs.getString(KEY_MODULE_LAYOUT, "Ice"));
-        page = prefs.getString(KEY_PAGE, "HOME");
-        if (!isKnownPage(page)) page = "HOME";
-        applyKeepAwake();
-        render();
+        try {
+            prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+            theme = IceTheme.find(prefs.getString(KEY_THEME, "Liquid Glass"));
+            moduleLayout = validModuleLayout(prefs.getString(KEY_MODULE_LAYOUT, "Ice"));
+            page = prefs.getString(KEY_PAGE, "HOME");
+            if (!isKnownPage(page)) page = "HOME";
+            applyKeepAwake();
+            render();
+        } catch (Throwable error) {
+            android.util.Log.e("IceClientStartup", "Ice could not render its main screen.", error);
+            showStartupFailure(error);
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         if (prefs != null) {
-            applyKeepAwake();
-            // Rebuild only the current page when returning from Android's file picker.
-            if ("HOME".equals(page) && content != null) renderPage();
+            try {
+                applyKeepAwake();
+                // Rebuild only the current page when returning from Android's file picker.
+                if ("HOME".equals(page) && content != null) renderPage();
+            } catch (Throwable error) {
+                android.util.Log.e("IceClientStartup", "Ice failed while resuming its main screen.", error);
+                showStartupFailure(error);
+            }
+        }
+    }
+
+    /**
+     * Safe, dependency-free fallback UI shown when normal startup fails.
+     * It lets the user copy the real stack trace without needing ADB or a PC.
+     */
+    private void showStartupFailure(Throwable error) {
+        String report = "Ice Client startup failure\\n"
+                + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\\n"
+                + "Android " + android.os.Build.VERSION.RELEASE + "\\n\\n"
+                + android.util.Log.getStackTraceString(error);
+
+        try {
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setGravity(Gravity.CENTER_VERTICAL);
+            root.setPadding(dp(24), dp(18), dp(24), dp(18));
+            root.setBackgroundColor(0xFF07111D);
+
+            TextView heading = new TextView(this);
+            heading.setText("ICE CLIENT COULD NOT START");
+            heading.setTextColor(0xFF8ADFFF);
+            heading.setTextSize(19);
+            heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            root.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+
+            TextView explanation = new TextView(this);
+            explanation.setText("A startup error was caught. Ice stayed open so you can copy the diagnostic details.");
+            explanation.setTextColor(0xFFEAF5FF);
+            explanation.setTextSize(12);
+            LinearLayout.LayoutParams explanationLp = new LinearLayout.LayoutParams(-1, -2);
+            explanationLp.topMargin = dp(8);
+            root.addView(explanation, explanationLp);
+
+            ScrollView scroll = new ScrollView(this);
+            TextView details = new TextView(this);
+            details.setText(report);
+            details.setTextColor(0xFFB7C8DC);
+            details.setTextSize(10);
+            details.setTextIsSelectable(true);
+            details.setPadding(dp(10), dp(10), dp(10), dp(10));
+            details.setBackgroundColor(0xFF101F30);
+            scroll.addView(details, new ScrollView.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+            scrollLp.topMargin = dp(12);
+            root.addView(scroll, scrollLp);
+
+            TextView copy = new TextView(this);
+            copy.setText("COPY ERROR DETAILS");
+            copy.setTextColor(0xFFFFFFFF);
+            copy.setTextSize(12);
+            copy.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            copy.setGravity(Gravity.CENTER);
+            copy.setBackground(panel(0xFF17618A, 0xFF64CBF5, 12));
+            LinearLayout.LayoutParams copyLp = new LinearLayout.LayoutParams(-1, dp(46));
+            copyLp.topMargin = dp(12);
+            root.addView(copy, copyLp);
+            copy.setOnClickListener(v -> {
+                try {
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Ice Client startup error", report));
+                        Toast.makeText(this, "Error details copied. Paste them into ChatGPT.", Toast.LENGTH_LONG).show();
+                    }
+                } catch (Throwable copyError) {
+                    android.util.Log.e("IceClientStartup", "Could not copy startup details.", copyError);
+                }
+            });
+
+            TextView reset = new TextView(this);
+            reset.setText("RESET ICE SETTINGS");
+            reset.setTextColor(0xFFB7C8DC);
+            reset.setTextSize(11);
+            reset.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams resetLp = new LinearLayout.LayoutParams(-1, dp(38));
+            resetLp.topMargin = dp(5);
+            root.addView(reset, resetLp);
+            reset.setOnClickListener(v -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply();
+                recreate();
+            });
+
+            setContentView(root);
+        } catch (Throwable displayError) {
+            android.util.Log.e("IceClientStartup", "Could not show the startup diagnostic screen.", displayError);
+            Toast.makeText(this, "Ice Client startup failed: " + error.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
         }
     }
 
