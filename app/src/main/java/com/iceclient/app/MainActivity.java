@@ -606,25 +606,30 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void addBlueberryCategoryItem(LinearLayout panelView, String category) {
+        TextView item = label(category, 8, category.equals(selectedCategory) ? theme.text : theme.muted, true);
+        item.setPadding(dp(7), dp(8), dp(7), dp(8));
+        item.setBackground(panel(category.equals(selectedCategory) ? theme.accentSoft : Color.TRANSPARENT,
+                category.equals(selectedCategory) ? theme.accent : Color.TRANSPARENT, 8));
+        LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+        itemLp.topMargin = dp(3);
+        panelView.addView(item, itemLp);
+        item.setOnClickListener(v -> {
+            selectedCategory = category;
+            selectedModuleId = "";
+            renderPage();
+        });
+    }
+
     /** Blueberry-inspired category sidebar and modular feature board. */
     private void renderBlueberryLayout(LinearLayout parent, List<IceModule> modules) {
         LinearLayout board = new LinearLayout(this);
         board.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout categoryPanel = card();
         rowTitle(categoryPanel, "SECTIONS", "LIBRARY");
+        addBlueberryCategoryItem(categoryPanel, "All");
         for (String category : IceModuleCatalog.CATEGORIES) {
-            TextView item = label(category, 8, category.equals(selectedCategory) ? theme.text : theme.muted, true);
-            item.setPadding(dp(7), dp(8), dp(7), dp(8));
-            item.setBackground(panel(category.equals(selectedCategory) ? theme.accentSoft : Color.TRANSPARENT,
-                    category.equals(selectedCategory) ? theme.accent : Color.TRANSPARENT, 8));
-            LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
-            itemLp.topMargin = dp(3);
-            categoryPanel.addView(item, itemLp);
-            item.setOnClickListener(v -> {
-                selectedCategory = category;
-                selectedModuleId = "";
-                renderPage();
-            });
+            addBlueberryCategoryItem(categoryPanel, category);
         }
         LinearLayout featureGrid = new LinearLayout(this);
         featureGrid.setOrientation(LinearLayout.VERTICAL);
