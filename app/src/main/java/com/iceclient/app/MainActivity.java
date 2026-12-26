@@ -107,48 +107,57 @@ public final class MainActivity extends Activity {
                 new int[]{theme.backgroundTop, theme.backgroundBottom}));
 
         View glowA = glow(theme.accent, 52);
-        FrameLayout.LayoutParams glowALp = new FrameLayout.LayoutParams(dp(250), dp(250), Gravity.TOP | Gravity.END);
-        glowALp.setMargins(0, dp(-115), dp(-100), 0);
+        FrameLayout.LayoutParams glowALp = new FrameLayout.LayoutParams(dp(260), dp(260),
+                Gravity.TOP | Gravity.END);
+        glowALp.setMargins(0, dp(-110), dp(-100), 0);
         frame.addView(glowA, glowALp);
         View glowB = glow(theme.accentSoft, 38);
-        FrameLayout.LayoutParams glowBLp = new FrameLayout.LayoutParams(dp(210), dp(210), Gravity.BOTTOM | Gravity.START);
+        FrameLayout.LayoutParams glowBLp = new FrameLayout.LayoutParams(dp(220), dp(220),
+                Gravity.BOTTOM | Gravity.START);
         glowBLp.setMargins(dp(-100), 0, 0, dp(-100));
         frame.addView(glowB, glowBLp);
 
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(10), dp(7), dp(10), dp(7));
+        frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
+
+        root.addView(buildHeader(), new LinearLayout.LayoutParams(-1, dp(66)));
+
         LinearLayout shell = new LinearLayout(this);
         shell.setOrientation(LinearLayout.HORIZONTAL);
-        shell.setPadding(dp(10), dp(8), dp(10), dp(8));
-        frame.addView(shell, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams shellLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        shellLp.topMargin = dp(5);
+        root.addView(shell, shellLp);
 
         int navigationWidth = getResources().getConfiguration().screenWidthDp < 400 ? 84 : 106;
         shell.addView(buildNavigationRail(), new LinearLayout.LayoutParams(dp(navigationWidth), -1));
+
         View divider = new View(this);
         divider.setBackgroundColor(theme.stroke);
         LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(dp(1), -1);
         dividerLp.setMargins(dp(8), dp(3), dp(10), dp(3));
         shell.addView(divider, dividerLp);
 
-        LinearLayout main = new LinearLayout(this);
-        main.setOrientation(LinearLayout.VERTICAL);
-        shell.addView(main, new LinearLayout.LayoutParams(0, -1, 1f));
-
-        main.addView(buildHeader(), new LinearLayout.LayoutParams(-1, dp(56)));
+        LinearLayout mainArea = new LinearLayout(this);
+        mainArea.setOrientation(LinearLayout.VERTICAL);
+        shell.addView(mainArea, new LinearLayout.LayoutParams(0, -1, 1f));
 
         ScrollView scroller = new ScrollView(this);
         scroller.setFillViewport(false);
         scroller.setClipToPadding(false);
         scroller.setVerticalScrollBarEnabled(false);
-        scroller.setPadding(dp(1), dp(7), dp(2), dp(4));
+        scroller.setPadding(dp(1), dp(3), dp(2), dp(4));
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         scroller.addView(content, new ScrollView.LayoutParams(-1, -2));
-        main.addView(scroller, new LinearLayout.LayoutParams(-1, 0, 1f));
+        mainArea.addView(scroller, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         setContentView(frame);
         renderPage();
     }
 
-    private void applySystemBars() {
+        private void applySystemBars() {
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         window.setStatusBarColor(theme.backgroundTop);
@@ -183,24 +192,7 @@ public final class MainActivity extends Activity {
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         rail.setPadding(dp(5), dp(6), dp(5), dp(6));
-        rail.setBackground(panel(theme.surface, theme.stroke, 19));
-
-        TextView logo = label("❄", 25, theme.accent, true);
-        logo.setGravity(Gravity.CENTER);
-        logo.setBackground(panel(theme.accentSoft, theme.stroke, 14));
-        rail.addView(logo, new LinearLayout.LayoutParams(dp(46), dp(44)));
-
-        TextView brand = label("ICE CLIENT", 8, theme.text, true);
-        brand.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, dp(23));
-        brandLp.topMargin = dp(2);
-        rail.addView(brand, brandLp);
-
-        View split = new View(this);
-        split.setBackgroundColor(theme.stroke);
-        LinearLayout.LayoutParams splitLp = new LinearLayout.LayoutParams(-1, dp(1));
-        splitLp.setMargins(dp(5), dp(4), dp(5), dp(5));
-        rail.addView(split, splitLp);
+        rail.setBackground(panel(theme.surface, theme.stroke, 18));
 
         ScrollView navScroll = new ScrollView(this);
         navScroll.setFillViewport(false);
@@ -208,16 +200,17 @@ public final class MainActivity extends Activity {
         LinearLayout navItems = new LinearLayout(this);
         navItems.setOrientation(LinearLayout.VERTICAL);
         for (String item : PAGES) {
-            TextView nav = label(navLabel(item), 10,
-                    item.equals(page) ? theme.backgroundBottom : theme.muted, true);
+            boolean selected = item.equals(page);
+            TextView nav = label(navLabel(item), 13,
+                    selected ? 0xFF06182C : theme.muted, true);
             nav.setGravity(Gravity.CENTER_VERTICAL);
-            nav.setPadding(dp(9), 0, dp(4), 0);
-            nav.setMinHeight(dp(43));
-            nav.setBackground(item.equals(page)
-                    ? panel(theme.accent, theme.accent, 10)
-                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 10));
-            LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(43));
-            navLp.topMargin = dp(4);
+            nav.setPadding(dp(10), 0, dp(3), 0);
+            nav.setMinHeight(dp(47));
+            nav.setBackground(selected
+                    ? panel(theme.accent, theme.accent, 12)
+                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 12));
+            LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(47));
+            navLp.topMargin = dp(5);
             navItems.addView(nav, navLp);
             nav.setOnClickListener(v -> {
                 haptic(v);
@@ -229,10 +222,10 @@ public final class MainActivity extends Activity {
         navScroll.addView(navItems, new ScrollView.LayoutParams(-1, -2));
         rail.addView(navScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView version = label("v0.4\nICE", 7, theme.muted, true);
+        TextView version = label("v0.5\nICE CLIENT", 8, theme.muted, true);
         version.setGravity(Gravity.CENTER);
-        version.setBackground(panel(theme.raisedSurface, theme.stroke, 9));
-        rail.addView(version, new LinearLayout.LayoutParams(-1, dp(34)));
+        version.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
+        rail.addView(version, new LinearLayout.LayoutParams(-1, dp(38)));
         return rail;
     }
 
@@ -251,26 +244,27 @@ public final class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(7), 0, dp(2), 0);
 
-        TextView logo = label("❄", 27, theme.accent, true);
+        TextView logo = label("❄", 34, theme.accent, true);
         logo.setGravity(Gravity.CENTER);
-        logo.setBackground(panel(theme.accentSoft, theme.stroke, 12));
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(42), dp(42));
-        logoLp.rightMargin = dp(9);
+        logo.setBackground(panel(theme.accentSoft, theme.stroke, 16));
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(56), dp(54));
+        logoLp.rightMargin = dp(12);
         row.addView(logo, logoLp);
 
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.addView(label("Ice Client", 19, theme.text, true));
-        brand.addView(label("Play. Optimize. Enjoy.", 9, theme.muted, false));
+        brand.addView(label("Ice Client", 23, theme.text, true));
+        brand.addView(label("Play. Optimize. Enjoy.", 11, theme.muted, false));
         row.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView pro = label("♛  Pro", 10, 0xFFC58BFF, true);
+        TextView pro = label("♛  Pro", 11, 0xFFC58BFF, true);
         pro.setGravity(Gravity.CENTER);
-        pro.setPadding(dp(11), dp(7), dp(11), dp(7));
-        pro.setBackground(panel(0xAA211B43, 0x995E53AE, 16));
-        addHeaderButton(row, pro, 0);
+        pro.setPadding(dp(13), dp(8), dp(13), dp(8));
+        pro.setBackground(panel(0xAA211B43, 0x995E53AE, 17));
+        addHeaderButton(row, pro, dp(5));
         pro.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("Ice Pro")
                 .setMessage("VIP cosmetics are planned for a future release: exclusive themes, profile badges and visual effects. Membership is not active in this alpha, and all core gameplay features are intended to remain free.")
@@ -299,7 +293,7 @@ public final class MainActivity extends Activity {
         return row;
     }
 
-    private ImageView headerImageIcon(int resource) {
+        private ImageView headerImageIcon(int resource) {
         ImageView icon = new ImageView(this);
         icon.setImageResource(resource);
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
