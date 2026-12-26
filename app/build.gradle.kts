@@ -8,8 +8,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 22
-        versionName = "0.9.10-touch-only-buttons"
+        versionCode = 23
+        versionName = "0.9.11-external-modules"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
