@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -258,10 +259,10 @@ public final class ExternalLeviPackCatalog {
         if (schema == null) return settings;
         JSONObject properties = schema.optJSONObject("properties");
         if (properties == null) return settings;
-        Enumeration<String> keys = properties.keys();
+        java.util.Iterator<String> keys = properties.keys();
         Set<String> seen = new HashSet<>();
-        while (keys.hasMoreElements() && settings.size() < MAX_SETTINGS) {
-            String key = keys.nextElement();
+        while (keys.hasNext() && settings.size() < MAX_SETTINGS) {
+            String key = keys.next();
             JSONObject property = properties.optJSONObject(key);
             if (property == null || property.optBoolean("readOnly", false)) continue;
             String id = safeId(key);
