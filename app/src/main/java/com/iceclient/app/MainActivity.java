@@ -17,6 +17,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -28,6 +29,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import java.util.List;
@@ -1691,10 +1693,161 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private String modulePref(String moduleId, String field) {
+        return "module." + moduleId + "." + field;
+    }
+
+    private boolean moduleHasHotkey(IceModule module) {
+        String id = module.id;
+        return !(id.equals("mod-menu") || id.equals("hud-editor") ||
+                id.equals("config-profiles") || id.equals("layout-codes") ||
+                id.equals("settings-backup") || id.equals("device-benchmark") ||
+                id.equals("gallery") || id.equals("clip-trimmer") ||
+                id.equals("vertical-export") || id.equals("stats-graphs") ||
+                id.equals("crash-log-viewer") || id.equals("safe-mode") ||
+                id.equals("compatibility-warnings") || id.equals("server-rule-presets"));
+    }
+
+    private String moduleGlyph(IceModule module) {
+        String id = module.id;
+        if (id.contains("zoom")) return "⌕";
+        if (id.contains("sprint")) return "»";
+        if (id.contains("sneak")) return "↓";
+        if (id.contains("crosshair") || id.contains("aim")) return "⊕";
+        if (id.contains("perspective") || id.contains("freelook")) return "◉";
+        if (id.contains("waypoint") || id.contains("death")) return "⌖";
+        if (id.contains("screenshot") || id.contains("clip")) return "▣";
+        if (id.contains("chat") || id.contains("macro")) return "▤";
+        return module.name.substring(0, 1).toUpperCase(Locale.ROOT);
+    }
+
+    private String hotkeyLabel(int keyCode) {
+        if (keyCode == KeyEvent.KEYCODE_UNKNOWN || keyCode == 0) return "NOT SET";
+        return KeyEvent.keyCodeToString(keyCode).replace("KEYCODE_", "").replace('_', ' ');
+    }
+
     private void showModuleDetails(IceModule module) {
-        showIceInfoDialog("MODULE PREVIEW  •  " + module.category.toUpperCase(Locale.ROOT),
-                module.name, module.description + "\n\nThis module is listed in the catalogue, but it will not change Minecraft until the Ice Bedrock runtime is connected and the module is implemented.",
-                "GOT IT");
+        LinearLayout panelView = new LinearLayout(this);
+        panelView.setOrientation(LinearLayout.VERTICAL);
+        panelView.setPadding(dp(18), dp(16), dp(18), dp(14));
+        panelView.setBackground(panel(theme.backgroundBottom, theme.stroke, 18));
+        addTo(panelView, label(module.category.toUpperCase(Locale.ROOT) + "  /  MODULE SETTINGS", 8, theme.accent, true), 0, 0, 0, dp(6));
+        addTo(panelView, label(module.name, 19, theme.text, true), 0, 0, 0, dp(5));
+        TextView description = label(module.description, 10, theme.muted, false);
+        description.setLineSpacing(dp(2), 1f);
+        addTo(panelView, description, 0, 0, 0, dp(12));
+
+        Switch enabled = new Switch(this);
+        enabled.setText("Enable module");
+        enabled.setTextColor(theme.text);
+        enabled.setTextSize(11);
+        enabled.setChecked(prefs.getBoolean(modulePref(module.id, "enabled"), false));
+        enabled.setOnCheckedChangeListener((button, checked) ->
+                prefs.edit().putBoolean(modulePref(module.id, "enabled"), checked).apply());
+        addTo(panelView, enabled, 0, 0, 0, dp(10));
+
+        addTo(panelView, label("MODULE OPTIONS", 8, theme.accent, true), 0, 0, 0, dp(5));
+        String[] optionNames;
+        if ("HUD".equals(module.category)) optionNames = new String[]{"Scale", "Opacity"};
+        else if ("PvP & Controls".equals(module.category)) optionNames = new String[]{"Sensitivity", "Button size"};
+        else if ("Visuals".equals(module.category)) optionNames = new String[]{"Intensity", "Opacity"};
+        else if ("Performance".equals(module.category)) optionNames = new String[]{"Aggressiveness", "Update interval"};
+        else if ("Replay & Media".equals(module.category)) optionNames = new String[]{"Capture quality", "Buffer length"};
+        else if ("Training & Stats".equals(module.category)) optionNames = new String[]{"Difficulty", "Display scale"};
+        else if ("Utility".equals(module.category)) optionNames = new String[]{"Display scale", "Alert level"};
+        else optionNames = new String[]{"Size", "Opacity"};
+        for (int i = 0; i < optionNames.length; i++) {
+            final String option = optionNames[i];
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.VERTICAL);
+            TextView value = label(option + "  •  " + prefs.getInt(modulePref(module.id, option), 50) + "%", 9, theme.text, true);
+            SeekBar slider = new SeekBar(this);
+            slider.setMax(100);
+            slider.setProgress(prefs.getInt(modulePref(module.id, option), 50));
+            slider.setProgressTintList(android.content.res.ColorStateList.valueOf(theme.accent));
+            slider.setThumbTintList(android.content.res.ColorStateList.valueOf(theme.accent));
+            slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                    value.setText(option + "  •  " + progress + "%");
+                    if (fromUser) prefs.edit().putInt(modulePref(module.id, option), progress).apply();
+                }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) {}
+            });
+            addTo(line, value, 0, 0, 0, dp(2));
+            addTo(line, slider, 0, 0, 0, dp(5));
+            addTo(panelView, line, 0, 0, 0, dp(4));
+        }
+
+        if (moduleHasHotkey(module)) {
+            addTo(panelView, label("HOTKEY", 8, theme.accent, true), 0, dp(7), 0, dp(4));
+            TextView key = smallAction("⌨  " + hotkeyLabel(prefs.getInt(modulePref(module.id, "hotkey"), 0)) + "  •  TAP TO CHANGE", true);
+            addTo(panelView, key, 0, 0, 0, dp(8));
+            key.setFocusableInTouchMode(true);
+            key.setOnClickListener(v -> {
+                key.setText("PRESS A KEY…");
+                key.requestFocus();
+                key.setOnKeyListener((view, code, event) -> {
+                    if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+                    prefs.edit().putInt(modulePref(module.id, "hotkey"), code).apply();
+                    key.setText("⌨  " + hotkeyLabel(code) + "  •  TAP TO CHANGE");
+                    key.setOnKeyListener(null);
+                    return true;
+                });
+            });
+
+            addTo(panelView, label("TOUCHSCREEN BUTTON", 8, theme.accent, true), 0, 0, 0, dp(4));
+            LinearLayout touchRow = new LinearLayout(this);
+            touchRow.setOrientation(LinearLayout.HORIZONTAL);
+            touchRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView touchPreview = label(moduleGlyph(module) + "  " + module.name.toUpperCase(Locale.ROOT), 9, theme.text, true);
+            touchPreview.setGravity(Gravity.CENTER);
+            touchPreview.setPadding(dp(10), dp(9), dp(10), dp(9));
+            touchPreview.setBackground(panel(theme.accentSoft, theme.accent, 12));
+            touchRow.addView(touchPreview, new LinearLayout.LayoutParams(0, dp(42), 1f));
+            Switch showButton = new Switch(this);
+            showButton.setChecked(prefs.getBoolean(modulePref(module.id, "touch_button"), true));
+            showButton.setText("Show");
+            showButton.setTextColor(theme.text);
+            showButton.setTextSize(9);
+            showButton.setOnCheckedChangeListener((button, checked) ->
+                    prefs.edit().putBoolean(modulePref(module.id, "touch_button"), checked).apply());
+            LinearLayout.LayoutParams showLp = new LinearLayout.LayoutParams(-2, -2);
+            showLp.leftMargin = dp(8);
+            touchRow.addView(showButton, showLp);
+            addTo(panelView, touchRow, 0, 0, 0, dp(5));
+            TextView buttonSize = label("Touch button size  •  " + prefs.getInt(modulePref(module.id, "touch_size"), 50) + "%", 8, theme.muted, false);
+            SeekBar size = new SeekBar(this);
+            size.setMax(100);
+            size.setProgress(prefs.getInt(modulePref(module.id, "touch_size"), 50));
+            size.setProgressTintList(android.content.res.ColorStateList.valueOf(theme.accent));
+            size.setThumbTintList(android.content.res.ColorStateList.valueOf(theme.accent));
+            size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                    buttonSize.setText("Touch button size  •  " + progress + "%");
+                    if (fromUser) prefs.edit().putInt(modulePref(module.id, "touch_size"), progress).apply();
+                }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) {}
+            });
+            addTo(panelView, buttonSize, 0, 0, 0, dp(2));
+            addTo(panelView, size, 0, 0, 0, dp(8));
+            addTo(panelView, label("The touch button layout is saved here and will be placed over the game when the Ice in-game runtime is connected.", 8, theme.muted, false), 0, 0, 0, dp(4));
+        } else {
+            addTo(panelView, label("This is a setup or background feature, so it does not need a hotkey or touch button.", 8, theme.muted, false), 0, dp(8), 0, dp(4));
+        }
+
+        addTo(panelView, label("PRE-LAUNCH CONFIGURATION SAVES LOCALLY. IN-GAME EFFECTS REQUIRE THE MATCHING ICE RUNTIME MODULE.", 7, theme.muted, true), 0, dp(8), 0, 0);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(panelView);
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
+        dialog.setView(scroll);
+        dialog.setButton(AlertDialog.BUTTON_POSITIVE, "DONE", (d, w) -> d.dismiss());
+        dialog.show();
+        dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(520)),
+                Math.min(getResources().getDisplayMetrics().heightPixels - dp(64), dp(620)));
     }
 
     private void renderThemes() {
