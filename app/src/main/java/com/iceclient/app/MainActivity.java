@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -16,6 +17,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
@@ -91,6 +93,12 @@ public final class MainActivity extends Activity {
     private Thread microsoftAuthThread;
     private AlertDialog microsoftDeviceCodeDialog;
     private TextView microsoftDeviceCodeStatus;
+    private String pendingHotkeyModuleId = "";
+    private TextView pendingHotkeyView;
+    private final List<ExternalLeviPackCatalog.Pack> externalPacks = new ArrayList<>();
+    private boolean externalPackScanRunning;
+    private String externalPackFingerprint = "";
+    private String externalPackScanFingerprint = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -266,7 +274,7 @@ public final class MainActivity extends Activity {
         navScroll.addView(navItems, new ScrollView.LayoutParams(-1, -2));
         rail.addView(navScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView version = label("v0.9.5\nICE CLIENT", 8, theme.muted, true);
+        TextView version = label("v" + appVersionName() + "\nICE CLIENT", 8, theme.muted, true);
         version.setGravity(Gravity.CENTER);
         version.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
         rail.addView(version, new LinearLayout.LayoutParams(-1, dp(40)));
@@ -335,7 +343,7 @@ public final class MainActivity extends Activity {
         pro.setPadding(dp(13), dp(8), dp(13), dp(8));
         pro.setBackground(panel(0xAA211B43, 0x995E53AE, 17));
         addHeaderButton(row, pro, dp(5));
-        pro.setOnClickListener(v -> showIceInfoDialog("ICE MEMBERSHIP", "Ice Pro", "Exclusive cosmetic themes, profile badges and visual effects are planned for a later release. Pro membership is not active in this alpha. Core gameplay features are intended to remain free.", "GOT IT"));
+        pro.setOnClickListener(v -> showIceInfoDialog("VIP · NOT ACTIVE YET", "Ice Pro is a preview", "This VIP panel is a design preview, not a live membership store. Ice Pro does not have an active checkout, subscription or paid benefits in this alpha. Cosmetic themes, profile badges and extra visual customisation are planned for later. We are building and testing the free launcher and Bedrock runtime first; core gameplay features are intended to remain free. Nothing is being charged when you open this panel.", "UNDERSTOOD"));
 
         ImageView notifications = headerImageIcon(R.drawable.ic_bell);
         addHeaderButton(row, notifications, dp(6));
@@ -461,8 +469,10 @@ public final class MainActivity extends Activity {
     }
 
     private void showRuntimeNotice() {
-        showIceInfoDialog("GAME RUNTIME", "The game loader isn't ready yet",
-                "Ice's launcher interface is in place, but this alpha does not include the in-app Bedrock runtime loader. The Play button cannot start a game session yet. Ice will not silently open the separate Minecraft app.",
+        showIceInfoDialog("LAUNCH · ENGINE IN DEVELOPMENT", "Why Play is a placeholder",
+                "The launcher screen is ready, but Ice does not yet contain its own working Bedrock session loader. The missing pieces are version validation, the native runtime loader, the in-game session bridge and startup/crash recovery.\n\n" +
+                "Minecraft detection: " + minecraftInstallDescription() + "\n\n" +
+                "Until those parts are implemented and tested, Play cannot start a game. Ice will not silently open the separate Minecraft app or bypass Minecraft ownership and sign-in checks.",
                 "UNDERSTOOD");
     }
 
@@ -470,6 +480,45 @@ public final class MainActivity extends Activity {
         showIceInfoDialog("COMING TO ICE", feature,
                 feature + " is on the Ice roadmap, but its integration is not connected in this alpha yet. This screen will become functional when that feature is implemented and tested.",
                 "GOT IT");
+    }
+
+    private String minecraftInstallDescription() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo("com.mojang.minecraftpe", 0);
+            String version = info.versionName == null || info.versionName.trim().isEmpty()
+                    ? "version name unavailable" : info.versionName;
+            long versionCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            return "Installed · " + version + " (" + versionCode + ")";
+        } catch (PackageManager.NameNotFoundException | RuntimeException missing) {
+            return "Minecraft Bedrock not detected";
+        }
+    }
+
+    private String appVersionName() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName == null ? "unknown" : info.versionName;
+        } catch (RuntimeException error) {
+            return "unknown";
+        }
+    }
+
+    /** A controller or physical keyboard takes precedence over the touch UI. */
+    private String currentInputMode() {
+        boolean keyboard = false;
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device == null || device.isVirtual()) continue;
+            int sources = device.getSources();
+            if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                    || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
+                return "Controller detected";
+            }
+            if ((sources & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD) {
+                keyboard = true;
+            }
+        }
+        return keyboard ? "Physical keyboard detected" : "Touch controls detected";
     }
 
     private void renderHome() {
@@ -546,7 +595,7 @@ public final class MainActivity extends Activity {
         gameInfo.setOrientation(LinearLayout.VERTICAL);
         gameInfo.setGravity(Gravity.CENTER_VERTICAL);
         addTo(gameInfo, label("Minecraft Bedrock", 14, theme.text, true), 0, 0, 0, dp(3));
-        addTo(gameInfo, label("In-app session", 9, theme.muted, false), 0, 0, 0, dp(6));
+        addTo(gameInfo, label(minecraftInstallDescription(), 8, theme.muted, false), 0, 0, 0, dp(5));
         gameInfo.addView(label("●  Ice runtime not connected", 8, 0xFFFFC27A, true));
         installDetails.addView(gameInfo, new LinearLayout.LayoutParams(0, -2, 1f));
 
@@ -1302,8 +1351,17 @@ public final class MainActivity extends Activity {
                     File imported = handleImportResult(uri, category);
                     runOnUiThread(() -> {
                         if (isFinishing()) return;
-                        Toast.makeText(this, "Saved to Ice Library: " + imported.getName(), Toast.LENGTH_LONG).show();
-                        renderPage();
+                        if ("levipacks".equals(category)) {
+                            externalPackFingerprint = "";
+                            selectedCategory = "External";
+                            page = "MODULES";
+                            prefs.edit().putString(KEY_PAGE, page).commit();
+                            Toast.makeText(this, "LeviPack imported. Checking Modules → External…", Toast.LENGTH_LONG).show();
+                            render();
+                        } else {
+                            Toast.makeText(this, "Saved to Ice Library: " + imported.getName(), Toast.LENGTH_LONG).show();
+                            renderPage();
+                        }
                     });
                 } catch (IOException error) {
                     runOnUiThread(() -> {
@@ -1405,7 +1463,7 @@ public final class MainActivity extends Activity {
             addCategoryChips();
         }
 
-        TextView note = label("LAYOUT PRESETS CHANGE PRESENTATION ONLY. GAME MODULES STILL NEED THE ICE BEDROCK ENGINE.", 7, theme.muted, true);
+        TextView note = label("LAYOUT PRESETS CHANGE PRESENTATION ONLY. GAME MODULES NEED THE ICE BEDROCK ENGINE. IMPORTED LEVIPACK MODULES APPEAR UNDER EXTERNAL.", 7, theme.muted, true);
         note.setLineSpacing(dp(1), 1f);
         add(note, 0, 0, 0, dp(6));
 
@@ -1441,8 +1499,9 @@ public final class MainActivity extends Activity {
         categories.setOrientation(LinearLayout.HORIZONTAL);
         addCategoryChip(categories, "All");
         for (String category : IceModuleCatalog.CATEGORIES) {
-            addCategoryChip(categories, category);
+            if (!"All".equals(category)) addCategoryChip(categories, category);
         }
+        addCategoryChip(categories, "External");
         categoriesScroll.addView(categories, new HorizontalScrollView.LayoutParams(-2, -1));
         add(categoriesScroll, 0, 0, 0, dp(6));
     }
@@ -1473,6 +1532,10 @@ public final class MainActivity extends Activity {
 
     private void renderModuleGrid(LinearLayout grid) {
         grid.removeAllViews();
+        if ("External".equals(selectedCategory)) {
+            renderExternalPackModules(grid);
+            return;
+        }
         List<IceModule> filtered = IceModuleCatalog.filter(selectedCategory, moduleQuery);
         int visibleCount = Math.min(moduleVisibleLimit, filtered.size());
         moduleCountLabel.setText(visibleCount + " shown / " + filtered.size() + " found");
@@ -1643,8 +1706,9 @@ public final class MainActivity extends Activity {
         rowTitle(categoryPanel, "SECTIONS", "LIBRARY");
         addBlueberryCategoryItem(categoryPanel, "All");
         for (String category : IceModuleCatalog.CATEGORIES) {
-            addBlueberryCategoryItem(categoryPanel, category);
+            if (!"All".equals(category)) addBlueberryCategoryItem(categoryPanel, category);
         }
+        addBlueberryCategoryItem(categoryPanel, "External");
         LinearLayout featureGrid = new LinearLayout(this);
         featureGrid.setOrientation(LinearLayout.VERTICAL);
         renderIceCards(featureGrid, modules, 2, true);
@@ -1726,6 +1790,130 @@ public final class MainActivity extends Activity {
         return KeyEvent.keyCodeToString(keyCode).replace("KEYCODE_", "").replace('_', ' ');
     }
 
+    private String[] moduleOptionNames(IceModule module) {
+        switch (module.id) {
+            case "zoom": return new String[]{"Zoom level", "Transition speed", "Button size"};
+            case "fps-counter": return new String[]{"Text size", "Opacity", "Refresh interval"};
+            case "ping-display": return new String[]{"Text size", "Opacity", "Refresh interval"};
+            case "cps-counter": return new String[]{"Text size", "Opacity", "Sample window"};
+            case "keystrokes": return new String[]{"HUD scale", "Opacity", "Show key labels"};
+            case "coordinates": return new String[]{"Text size", "Opacity", "Decimal places"};
+            case "toggle-sprint": return new String[]{"Activation delay", "Button size", "Hold-to-toggle window"};
+            case "toggle-sneak": return new String[]{"Activation delay", "Button size", "Hold-to-toggle window"};
+            case "custom-crosshair": return new String[]{"Crosshair size", "Line thickness", "Opacity"};
+            case "touch-editor": return new String[]{"Button size", "Button opacity", "Button spacing"};
+            case "sensitivity": return new String[]{"Touch sensitivity", "Gyro sensitivity", "Smoothing"};
+            case "quick-perspective": return new String[]{"Switch cooldown", "Camera smoothing"};
+            case "gyro-aim": return new String[]{"Gyro sensitivity", "Smoothing", "Dead zone"};
+            case "joystick-settings": return new String[]{"Joystick size", "Dead zone", "Sensitivity"};
+            case "freelook": return new String[]{"Look speed", "Smoothing", "Maximum angle"};
+            case "low-fire": case "low-shield": case "no-hurt-camera":
+            case "motion-blur": case "damage-tint": case "small-totem":
+                return new String[]{"Effect intensity", "Opacity"};
+            case "fullbright": return new String[]{"Brightness", "Colour strength"};
+            case "block-outline": return new String[]{"Outline thickness", "Opacity"};
+            case "fps-limiter": return new String[]{"FPS target", "Limit while idle"};
+            case "particle-reducer": return new String[]{"Particle amount", "Update interval"};
+            case "render-distance": return new String[]{"Maximum chunks", "Adaptive distance"};
+            case "entity-culling": case "block-entity-culling":
+                return new String[]{"Culling distance", "Update interval"};
+            case "auto-fps": return new String[]{"Performance aggressiveness", "Sampling interval"};
+            case "battery-saver": return new String[]{"Power saving strength", "Low battery threshold"};
+            case "screen-recording": return new String[]{"Recording quality", "Frame rate", "Audio level"};
+            case "instant-clip": return new String[]{"Clip duration", "Capture quality"};
+            case "replay-mode": return new String[]{"Replay quality", "Playback speed"};
+            case "match-report": case "match-stats": case "personal-bests":
+                return new String[]{"Tracking detail", "Display scale"};
+            case "aim-drills": case "block-placing-drills": case "bridging-drills":
+                return new String[]{"Drill difficulty", "Practice duration"};
+            case "waypoints": return new String[]{"Waypoint size", "Marker distance"};
+            case "death-location": return new String[]{"Marker duration", "Alert level"};
+            case "chat-timestamps": case "chat-history": case "chat-filter":
+                return new String[]{"Text size", "Opacity", "History length"};
+            case "text-macros": case "command-hotkeys": return new String[]{"Macro delay", "Confirmation"};
+            case "nick-hider": case "streamer-mode": return new String[]{"Mask strength", "Hide chat names"};
+            case "auto-reconnect": return new String[]{"Retry delay", "Maximum retries"};
+            case "mention-alerts": return new String[]{"Alert level", "Cooldown"};
+            case "pack-switcher": return new String[]{"Preview size", "Confirm before switching"};
+            default:
+                if ("HUD".equals(module.category)) return new String[]{"Text size", "Opacity", "Refresh interval"};
+                if ("PvP & Controls".equals(module.category)) return new String[]{"Sensitivity", "Button size", "Smoothing"};
+                if ("Visuals".equals(module.category)) return new String[]{"Effect intensity", "Opacity"};
+                if ("Performance".equals(module.category)) return new String[]{"Performance strength", "Update interval"};
+                if ("Replay & Media".equals(module.category)) return new String[]{"Capture quality", "Buffer length"};
+                if ("Training & Stats".equals(module.category)) return new String[]{"Difficulty", "Display scale"};
+                if ("Utility".equals(module.category)) return new String[]{"Display scale", "Alert level"};
+                return new String[]{"Display size", "Opacity"};
+        }
+    }
+
+    private String formatModuleOption(String moduleId, String option, int progress) {
+        if ("zoom".equals(moduleId) && "Zoom level".equals(option)) {
+            return String.format(Locale.ROOT, "%.1fx", 1.0 + (progress / 100.0) * 9.0);
+        }
+        if ("FPS target".equals(option)) return (30 + progress * 3) + " FPS";
+        if (option.toLowerCase(Locale.ROOT).contains("interval")
+                || option.toLowerCase(Locale.ROOT).contains("cooldown")
+                || option.toLowerCase(Locale.ROOT).contains("delay")) {
+            return (50 + progress * 9) + " ms";
+        }
+        if (option.toLowerCase(Locale.ROOT).contains("duration")
+                || option.toLowerCase(Locale.ROOT).contains("window")) {
+            return (1 + progress / 10) + " s";
+        }
+        if (option.toLowerCase(Locale.ROOT).contains("chunks")
+                || option.toLowerCase(Locale.ROOT).contains("distance")) {
+            return (2 + Math.round(progress * 0.48f)) + " chunks";
+        }
+        if (option.toLowerCase(Locale.ROOT).contains("sensitivity")) {
+            return String.format(Locale.ROOT, "%.2fx", 0.2 + (progress / 100.0) * 2.8);
+        }
+        return progress + "%";
+    }
+
+    private boolean hasHotkeyConflict(String moduleId, int keyCode) {
+        for (IceModule candidate : IceModuleCatalog.ALL) {
+            if (!candidate.id.equals(moduleId)
+                    && prefs.getInt(modulePref(candidate.id, "hotkey"), 0) == keyCode) return true;
+        }
+        return false;
+    }
+
+    private void stopHotkeyCapture() {
+        pendingHotkeyModuleId = "";
+        pendingHotkeyView = null;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (!pendingHotkeyModuleId.isEmpty() && event.getAction() == KeyEvent.ACTION_DOWN) {
+            int code = event.getKeyCode();
+            if (code == KeyEvent.KEYCODE_ESCAPE || code == KeyEvent.KEYCODE_BACK) {
+                if (pendingHotkeyView != null) {
+                    pendingHotkeyView.setText("⌨  " + hotkeyLabel(prefs.getInt(
+                            modulePref(pendingHotkeyModuleId, "hotkey"), 0)) + "  •  TAP TO CHANGE");
+                }
+                stopHotkeyCapture();
+                Toast.makeText(this, "Hotkey capture cancelled.", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_UNKNOWN || hasHotkeyConflict(pendingHotkeyModuleId, code)) {
+                Toast.makeText(this, "That key is unavailable or already assigned. Choose another.", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            String moduleId = pendingHotkeyModuleId;
+            boolean saved = prefs.edit().putInt(modulePref(moduleId, "hotkey"), code).commit();
+            if (pendingHotkeyView != null) {
+                pendingHotkeyView.setText("⌨  " + hotkeyLabel(saved ? code
+                        : prefs.getInt(modulePref(moduleId, "hotkey"), 0)) + "  •  TAP TO CHANGE");
+            }
+            stopHotkeyCapture();
+            Toast.makeText(this, saved ? "Hotkey saved." : "Could not save hotkey.", Toast.LENGTH_SHORT).show();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     private void showModuleDetails(IceModule module) {
         LinearLayout panelView = new LinearLayout(this);
         panelView.setOrientation(LinearLayout.VERTICAL);
@@ -1738,37 +1926,30 @@ public final class MainActivity extends Activity {
         addTo(panelView, description, 0, 0, 0, dp(12));
 
         Switch enabled = new Switch(this);
-        enabled.setText("Enable module");
+        enabled.setText("Enable when the game runtime is available");
         enabled.setTextColor(theme.text);
-        enabled.setTextSize(11);
+        enabled.setTextSize(10);
         enabled.setChecked(prefs.getBoolean(modulePref(module.id, "enabled"), false));
         enabled.setOnCheckedChangeListener((button, checked) ->
                 prefs.edit().putBoolean(modulePref(module.id, "enabled"), checked).apply());
-        addTo(panelView, enabled, 0, 0, 0, dp(10));
+        addTo(panelView, enabled, 0, 0, 0, dp(3));
+        addTo(panelView, label("This saves your preference locally. The Bedrock runtime is not connected yet, so it does not activate the feature in Minecraft in this alpha.", 8, theme.muted, false), 0, 0, 0, dp(10));
 
-        addTo(panelView, label("MODULE OPTIONS", 8, theme.accent, true), 0, 0, 0, dp(5));
-        String[] optionNames;
-        if ("HUD".equals(module.category)) optionNames = new String[]{"Scale", "Opacity"};
-        else if ("PvP & Controls".equals(module.category)) optionNames = new String[]{"Sensitivity", "Button size"};
-        else if ("Visuals".equals(module.category)) optionNames = new String[]{"Intensity", "Opacity"};
-        else if ("Performance".equals(module.category)) optionNames = new String[]{"Aggressiveness", "Update interval"};
-        else if ("Replay & Media".equals(module.category)) optionNames = new String[]{"Capture quality", "Buffer length"};
-        else if ("Training & Stats".equals(module.category)) optionNames = new String[]{"Difficulty", "Display scale"};
-        else if ("Utility".equals(module.category)) optionNames = new String[]{"Display scale", "Alert level"};
-        else optionNames = new String[]{"Size", "Opacity"};
-        for (int i = 0; i < optionNames.length; i++) {
-            final String option = optionNames[i];
+        addTo(panelView, label("MODULE-SPECIFIC OPTIONS", 8, theme.accent, true), 0, 0, 0, dp(5));
+        String[] optionNames = moduleOptionNames(module);
+        for (String option : optionNames) {
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.VERTICAL);
-            TextView value = label(option + "  •  " + prefs.getInt(modulePref(module.id, option), 50) + "%", 9, theme.text, true);
+            int savedValue = prefs.getInt(modulePref(module.id, option), 50);
+            TextView value = label(option + "  •  " + formatModuleOption(module.id, option, savedValue), 9, theme.text, true);
             SeekBar slider = new SeekBar(this);
             slider.setMax(100);
-            slider.setProgress(prefs.getInt(modulePref(module.id, option), 50));
+            slider.setProgress(Math.max(0, Math.min(100, savedValue)));
             slider.setProgressTintList(android.content.res.ColorStateList.valueOf(theme.accent));
             slider.setThumbTintList(android.content.res.ColorStateList.valueOf(theme.accent));
             slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                    value.setText(option + "  •  " + progress + "%");
+                    value.setText(option + "  •  " + formatModuleOption(module.id, option, progress));
                     if (fromUser) prefs.edit().putInt(modulePref(module.id, option), progress).apply();
                 }
                 @Override public void onStartTrackingTouch(SeekBar bar) {}
@@ -1780,24 +1961,34 @@ public final class MainActivity extends Activity {
         }
 
         if (moduleHasHotkey(module)) {
-            addTo(panelView, label("HOTKEY", 8, theme.accent, true), 0, dp(7), 0, dp(4));
-            TextView key = smallAction("⌨  " + hotkeyLabel(prefs.getInt(modulePref(module.id, "hotkey"), 0)) + "  •  TAP TO CHANGE", true);
-            addTo(panelView, key, 0, 0, 0, dp(8));
-            key.setFocusableInTouchMode(true);
+            addTo(panelView, label("KEYBOARD HOTKEY", 8, theme.accent, true), 0, dp(7), 0, dp(3));
+            LinearLayout hotkeyRow = new LinearLayout(this);
+            hotkeyRow.setOrientation(LinearLayout.HORIZONTAL);
+            TextView key = smallAction("⌨  " + hotkeyLabel(prefs.getInt(modulePref(module.id, "hotkey"), 0)) + "  •  SET KEY", true);
+            hotkeyRow.addView(key, new LinearLayout.LayoutParams(0, dp(38), 1f));
+            TextView clearKey = smallAction("CLEAR", false);
+            LinearLayout.LayoutParams clearLp = new LinearLayout.LayoutParams(dp(70), dp(38));
+            clearLp.leftMargin = dp(6);
+            hotkeyRow.addView(clearKey, clearLp);
+            addTo(panelView, hotkeyRow, 0, 0, 0, dp(6));
             key.setOnClickListener(v -> {
-                key.setText("PRESS A KEY…");
+                pendingHotkeyModuleId = module.id;
+                pendingHotkeyView = key;
+                key.setText("PRESS A KEY…  (ESC TO CANCEL)");
+                key.setFocusable(true);
+                key.setFocusableInTouchMode(true);
                 key.requestFocus();
-                key.setOnKeyListener((view, code, event) -> {
-                    if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
-                    prefs.edit().putInt(modulePref(module.id, "hotkey"), code).apply();
-                    key.setText("⌨  " + hotkeyLabel(code) + "  •  TAP TO CHANGE");
-                    key.setOnKeyListener(null);
-                    return true;
-                });
+                Toast.makeText(this, "Press the physical keyboard key you want to assign.", Toast.LENGTH_SHORT).show();
             });
+            clearKey.setOnClickListener(v -> {
+                prefs.edit().putInt(modulePref(module.id, "hotkey"), 0).apply();
+                key.setText("⌨  NOT SET  •  SET KEY");
+                if (module.id.equals(pendingHotkeyModuleId)) stopHotkeyCapture();
+            });
+            addTo(panelView, label("Hotkeys are saved separately from touchscreen controls. They can be configured now; in-game activation requires the Bedrock runtime.", 8, theme.muted, false), 0, 0, 0, dp(8));
 
             addTo(panelView, label("TOUCHSCREEN BUTTON", 8, theme.accent, true), 0, 0, 0, dp(4));
-            addTo(panelView, label("Only shown while playing with touch controls. Hidden automatically for keyboard/mouse and controller play.", 8, theme.muted, false), 0, 0, 0, dp(5));
+            addTo(panelView, label("These buttons are intended for touch gameplay only. Ice hides them when a physical keyboard or controller is detected.", 8, theme.muted, false), 0, 0, 0, dp(5));
             LinearLayout touchRow = new LinearLayout(this);
             touchRow.setOrientation(LinearLayout.HORIZONTAL);
             touchRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1817,6 +2008,8 @@ public final class MainActivity extends Activity {
             showLp.leftMargin = dp(8);
             touchRow.addView(showButton, showLp);
             addTo(panelView, touchRow, 0, 0, 0, dp(5));
+            TextView mode = label("Current input: " + currentInputMode(), 8, theme.accent, true);
+            addTo(panelView, mode, 0, 0, 0, dp(4));
             TextView buttonSize = label("Touch button size  •  " + prefs.getInt(modulePref(module.id, "touch_size"), 50) + "%", 8, theme.muted, false);
             SeekBar size = new SeekBar(this);
             size.setMax(100);
@@ -1833,12 +2026,223 @@ public final class MainActivity extends Activity {
             });
             addTo(panelView, buttonSize, 0, 0, 0, dp(2));
             addTo(panelView, size, 0, 0, 0, dp(8));
-            addTo(panelView, label("The touch button layout is saved here. The runtime will show it only during touch-control play and hide it for keyboard/mouse or controller input.", 8, theme.muted, false), 0, 0, 0, dp(4));
+            addTo(panelView, label("The preview and preferences are saved in Ice. The actual floating button cannot appear over Minecraft until Ice's in-app Bedrock runtime and overlay host are connected.", 8, theme.muted, false), 0, 0, 0, dp(4));
         } else {
-            addTo(panelView, label("This is a setup or background feature, so it does not need a hotkey or touch button.", 8, theme.muted, false), 0, dp(8), 0, dp(4));
+            addTo(panelView, label("This is a setup or background feature, so it does not need a hotkey or touchscreen button.", 8, theme.muted, false), 0, dp(8), 0, dp(4));
         }
 
-        addTo(panelView, label("PRE-LAUNCH CONFIGURATION SAVES LOCALLY. IN-GAME EFFECTS REQUIRE THE MATCHING ICE RUNTIME MODULE.", 7, theme.muted, true), 0, dp(8), 0, 0);
+        addTo(panelView, label("LOCAL SETTINGS ARE SAVED. GAMEPLAY EFFECTS REQUIRE A COMPATIBLE, TESTED ICE RUNTIME MODULE.", 7, theme.muted, true), 0, dp(8), 0, 0);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(panelView);
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
+        dialog.setView(scroll);
+        dialog.setButton(AlertDialog.BUTTON_POSITIVE, "DONE", (d, w) -> d.dismiss());
+        dialog.setOnDismissListener(d -> {
+            if (module.id.equals(pendingHotkeyModuleId)) stopHotkeyCapture();
+        });
+        dialog.show();
+        dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(520)),
+                Math.min(getResources().getDisplayMetrics().heightPixels - dp(64), dp(620)));
+    }
+
+    private String externalPrefKey(String packFileName, String moduleId, String settingId) {
+        String packKey = packFileName == null ? "pack" : packFileName.replaceAll("[^A-Za-z0-9_.-]", "_");
+        return "external." + packKey + "." + moduleId + "." + settingId;
+    }
+
+    private String externalPackFingerprint() {
+        StringBuilder fingerprint = new StringBuilder();
+        for (File file : libraryFiles("levipacks")) {
+            fingerprint.append(file.getName()).append(':').append(file.length()).append(':')
+                    .append(file.lastModified()).append(';');
+        }
+        return fingerprint.toString();
+    }
+
+    private void renderExternalPackModules(LinearLayout grid) {
+        String fingerprint = externalPackFingerprint();
+        if (externalPackScanRunning) {
+            moduleCountLabel.setText("SCANNING");
+            LinearLayout loading = card();
+            addTo(loading, label("READING IMPORTED LEVIPACKS…", 10, theme.text, true), 0, 0, 0, dp(5));
+            addTo(loading, label("Ice is reading only supported metadata. Pack code is never executed during import.", 8, theme.muted, false), 0, 0, 0, 0);
+            grid.addView(loading);
+            return;
+        }
+        if (!fingerprint.equals(externalPackFingerprint)) {
+            externalPackScanRunning = true;
+            externalPackScanFingerprint = fingerprint;
+            moduleCountLabel.setText("SCANNING");
+            LinearLayout loading = card();
+            addTo(loading, label("INDEXING EXTERNAL PACKS…", 10, theme.text, true), 0, 0, 0, dp(5));
+            addTo(loading, label("Checking each LeviPack for an Ice module manifest. This does not install or execute the pack.", 8, theme.muted, false), 0, 0, 0, 0);
+            grid.addView(loading);
+            new Thread(() -> {
+                List<ExternalLeviPackCatalog.Pack> parsed = new ArrayList<>();
+                for (File file : libraryFiles("levipacks")) {
+                    try {
+                        parsed.add(ExternalLeviPackCatalog.inspect(file));
+                    } catch (IOException error) {
+                        parsed.add(new ExternalLeviPackCatalog.Pack(file.getName(), file.getName(),
+                                "Ice could not inspect this archive: " + error.getMessage(), false,
+                                "UNREADABLE ARCHIVE", new ArrayList<>()));
+                    }
+                }
+                runOnUiThread(() -> {
+                    externalPacks.clear();
+                    externalPacks.addAll(parsed);
+                    externalPackFingerprint = externalPackScanFingerprint;
+                    externalPackScanRunning = false;
+                    if (!isFinishing() && "MODULES".equals(page)
+                            && "External".equals(selectedCategory) && moduleSearchHost == grid) {
+                        renderModuleGrid(grid);
+                    }
+                });
+            }, "ice-levipack-index").start();
+            return;
+        }
+
+        LinearLayout intro = card();
+        rowTitle(intro, "EXTERNAL LEVIPACKS", "IMPORTED FILES");
+        addTo(intro, label("Imported packs are listed here inside the existing Modules menu. Ice reads declared module names and settings from an Ice-compatible manifest; it does not run pack code.", 8, theme.muted, false), 0, dp(6), 0, dp(5));
+        addTo(intro, label("The Bedrock runtime bridge is still under development, so external modules are configuration-only and cannot affect gameplay yet.", 8, theme.muted, false), 0, 0, 0, 0);
+        grid.addView(intro);
+
+        int totalModules = 0;
+        for (ExternalLeviPackCatalog.Pack pack : externalPacks) {
+            for (ExternalLeviPackCatalog.Module module : pack.modules) {
+                if (moduleQuery.isEmpty()
+                        || pack.name.toLowerCase(Locale.ROOT).contains(moduleQuery.toLowerCase(Locale.ROOT))
+                        || module.name.toLowerCase(Locale.ROOT).contains(moduleQuery.toLowerCase(Locale.ROOT))
+                        || module.description.toLowerCase(Locale.ROOT).contains(moduleQuery.toLowerCase(Locale.ROOT))) {
+                    totalModules++;
+                }
+            }
+        }
+        moduleCountLabel.setText(totalModules + " modules / " + externalPacks.size() + " packs");
+
+        if (externalPacks.isEmpty()) {
+            LinearLayout empty = card();
+            addTo(empty, label("NO LEVIPACKS IMPORTED", 10, theme.text, true), 0, 0, 0, dp(5));
+            addTo(empty, label("Open Files → LeviPacks to import a .levipack. It will appear in this External tab after indexing.", 8, theme.muted, false), 0, 0, 0, 0);
+            grid.addView(empty);
+            return;
+        }
+
+        boolean anyVisibleModule = false;
+        for (ExternalLeviPackCatalog.Pack pack : externalPacks) {
+            boolean packMatches = moduleQuery.isEmpty()
+                    || pack.name.toLowerCase(Locale.ROOT).contains(moduleQuery.toLowerCase(Locale.ROOT))
+                    || pack.fileName.toLowerCase(Locale.ROOT).contains(moduleQuery.toLowerCase(Locale.ROOT));
+            LinearLayout packCard = card();
+            rowTitle(packCard, pack.name, pack.modules.size() + " MODULES");
+            addTo(packCard, label(pack.fileName, 7, theme.muted, true), 0, dp(4), 0, dp(2));
+            if (!pack.description.isEmpty()) addTo(packCard, label(pack.description, 8, theme.muted, false), 0, 0, 0, dp(4));
+            addTo(packCard, label(pack.status, 7, theme.accent, true), 0, 0, 0, dp(6));
+            if (pack.modules.isEmpty()) {
+                addTo(packCard, label("No configurable Ice modules were detected. This may be a regular resource/behavior pack or a LeviPack format that Ice does not understand yet.", 8, theme.muted, false), 0, 0, 0, 0);
+            } else {
+                for (ExternalLeviPackCatalog.Module module : pack.modules) {
+                    boolean moduleMatches = moduleQuery.isEmpty() || packMatches
+                            || module.name.toLowerCase(Locale.ROOT).contains(moduleQuery.toLowerCase(Locale.ROOT))
+                            || module.description.toLowerCase(Locale.ROOT).contains(moduleQuery.toLowerCase(Locale.ROOT));
+                    if (!moduleMatches) continue;
+                    anyVisibleModule = true;
+                    LinearLayout moduleCard = new LinearLayout(this);
+                    moduleCard.setOrientation(LinearLayout.HORIZONTAL);
+                    moduleCard.setGravity(Gravity.CENTER_VERTICAL);
+                    moduleCard.setPadding(dp(8), dp(7), dp(7), dp(7));
+                    moduleCard.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
+                    LinearLayout words = new LinearLayout(this);
+                    words.setOrientation(LinearLayout.VERTICAL);
+                    addTo(words, label(module.name, 9, theme.text, true), 0, 0, 0, dp(2));
+                    if (!module.description.isEmpty()) addTo(words, label(module.description, 7, theme.muted, false), 0, 0, 0, dp(2));
+                    addTo(words, label("SETTINGS ONLY · RUNTIME NOT CONNECTED", 6, theme.accent, true), 0, 0, 0, 0);
+                    moduleCard.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+                    TextView configure = smallAction(module.settings.isEmpty() ? "NO OPTIONS" : "SETTINGS", !module.settings.isEmpty());
+                    LinearLayout.LayoutParams configureLp = new LinearLayout.LayoutParams(dp(76), dp(32));
+                    configureLp.leftMargin = dp(6);
+                    moduleCard.addView(configure, configureLp);
+                    configure.setOnClickListener(v -> showExternalModuleSettings(pack, module));
+                    LinearLayout.LayoutParams moduleLp = new LinearLayout.LayoutParams(-1, -2);
+                    moduleLp.topMargin = dp(5);
+                    packCard.addView(moduleCard, moduleLp);
+                }
+            }
+            if (packMatches || !pack.modules.isEmpty()) {
+                LinearLayout.LayoutParams packLp = new LinearLayout.LayoutParams(-1, -2);
+                packLp.bottomMargin = dp(7);
+                grid.addView(packCard, packLp);
+            }
+        }
+        if (!moduleQuery.isEmpty() && !anyVisibleModule) {
+            LinearLayout empty = card();
+            addTo(empty, label("NO MATCHING EXTERNAL MODULES", 9, theme.text, true), 0, 0, 0, dp(4));
+            addTo(empty, label("Try a different search or clear the search field.", 8, theme.muted, false), 0, 0, 0, 0);
+            grid.addView(empty);
+        }
+    }
+
+    private void showExternalModuleSettings(ExternalLeviPackCatalog.Pack pack,
+                                            ExternalLeviPackCatalog.Module module) {
+        LinearLayout panelView = new LinearLayout(this);
+        panelView.setOrientation(LinearLayout.VERTICAL);
+        panelView.setPadding(dp(18), dp(16), dp(18), dp(14));
+        panelView.setBackground(panel(theme.backgroundBottom, theme.stroke, 18));
+        addTo(panelView, label("EXTERNAL  /  " + pack.name.toUpperCase(Locale.ROOT), 8, theme.accent, true), 0, 0, 0, dp(6));
+        addTo(panelView, label(module.name, 18, theme.text, true), 0, 0, 0, dp(4));
+        if (!module.description.isEmpty()) addTo(panelView, label(module.description, 9, theme.muted, false), 0, 0, 0, dp(8));
+        addTo(panelView, label("Ice found this module's settings metadata and can save your choices locally. Its code is not loaded or executed. In-game activation stays unavailable until a compatible, tested Bedrock runtime exists.", 8, theme.muted, false), 0, 0, 0, dp(10));
+
+        if (module.settings.isEmpty()) {
+            addTo(panelView, label("This module does not declare configurable settings in its Ice manifest.", 8, theme.muted, false), 0, 0, 0, dp(5));
+        }
+        for (ExternalLeviPackCatalog.Setting setting : module.settings) {
+            String key = externalPrefKey(pack.fileName, module.id, setting.id);
+            if ("toggle".equals(setting.type)) {
+                Switch toggle = new Switch(this);
+                toggle.setText(setting.name);
+                toggle.setTextSize(9);
+                toggle.setTextColor(theme.text);
+                toggle.setChecked(prefs.getBoolean(key, setting.defaultChecked));
+                toggle.setOnCheckedChangeListener((button, checked) -> prefs.edit().putBoolean(key, checked).apply());
+                addTo(panelView, toggle, 0, 0, 0, dp(7));
+            } else if ("select".equals(setting.type)) {
+                String saved = prefs.getString(key, setting.options.get(0));
+                TextView choice = smallAction(setting.name + "  •  " + saved, true);
+                addTo(panelView, choice, 0, 0, 0, dp(7));
+                choice.setOnClickListener(v -> new AlertDialog.Builder(this)
+                        .setTitle(setting.name)
+                        .setItems(setting.options.toArray(new String[0]), (dialog, which) -> {
+                            String selected = setting.options.get(which);
+                            prefs.edit().putString(key, selected).apply();
+                            choice.setText(setting.name + "  •  " + selected);
+                        }).show());
+            } else {
+                int saved = Math.max(setting.min, Math.min(setting.max, prefs.getInt(key, setting.defaultValue)));
+                TextView value = label(setting.name + "  •  " + saved, 9, theme.text, true);
+                SeekBar slider = new SeekBar(this);
+                slider.setMax(setting.max - setting.min);
+                slider.setProgress(saved - setting.min);
+                slider.setProgressTintList(android.content.res.ColorStateList.valueOf(theme.accent));
+                slider.setThumbTintList(android.content.res.ColorStateList.valueOf(theme.accent));
+                slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                    @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                        int actual = setting.min + progress;
+                        value.setText(setting.name + "  •  " + actual);
+                        if (fromUser) prefs.edit().putInt(key, actual).apply();
+                    }
+                    @Override public void onStartTrackingTouch(SeekBar bar) {}
+                    @Override public void onStopTrackingTouch(SeekBar bar) {}
+                });
+                addTo(panelView, value, 0, 0, 0, dp(2));
+                addTo(panelView, slider, 0, 0, 0, dp(8));
+            }
+        }
+        addTo(panelView, label("Pack settings are stored by Ice and remain available after restarting the launcher.", 7, theme.muted, false), 0, dp(4), 0, 0);
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(panelView);
@@ -1846,9 +2250,11 @@ public final class MainActivity extends Activity {
         dialog.setView(scroll);
         dialog.setButton(AlertDialog.BUTTON_POSITIVE, "DONE", (d, w) -> d.dismiss());
         dialog.show();
-        dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(520)),
-                Math.min(getResources().getDisplayMetrics().heightPixels - dp(64), dp(620)));
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(520)),
+                    Math.min(getResources().getDisplayMetrics().heightPixels - dp(64), dp(620)));
+        }
     }
 
     private void renderThemes() {
@@ -1976,7 +2382,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout about = card();
         rowTitle(about, "ICE CLIENT", "ANDROID FIRST");
-        addTo(about, label("Clean-room source • v0.9.5 • Real Microsoft + Bedrock sign-in", 9, theme.muted, false), 0, dp(6), 0, 0);
+        addTo(about, label("Clean-room source • v" + appVersionName() + " • Microsoft device-code sign-in", 9, theme.muted, false), 0, dp(6), 0, 0);
         add(about, 0, 0, 0, dp(7));
     }
 
