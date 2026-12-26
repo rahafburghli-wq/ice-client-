@@ -132,7 +132,7 @@ public final class MainActivity extends Activity {
         main.setOrientation(LinearLayout.VERTICAL);
         shell.addView(main, new LinearLayout.LayoutParams(0, -1, 1f));
 
-        main.addView(buildHeader(), new LinearLayout.LayoutParams(-1, dp(48)));
+        main.addView(buildHeader(), new LinearLayout.LayoutParams(-1, dp(56)));
 
         ScrollView scroller = new ScrollView(this);
         scroller.setFillViewport(false);
@@ -252,67 +252,75 @@ public final class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView logo = label("❄", 22, theme.accent, true);
+        TextView logo = label("❄", 27, theme.accent, true);
         logo.setGravity(Gravity.CENTER);
-        logo.setBackground(panel(theme.accentSoft, theme.stroke, 11));
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-        logoLp.rightMargin = dp(8);
+        logo.setBackground(panel(theme.accentSoft, theme.stroke, 12));
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        logoLp.rightMargin = dp(9);
         row.addView(logo, logoLp);
 
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
-        brand.addView(label("Ice Client", 16, theme.text, true));
-        brand.addView(label("Play. Optimize. Enjoy.", 8, theme.muted, false));
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        brand.addView(label("Ice Client", 19, theme.text, true));
+        brand.addView(label("Play. Optimize. Enjoy.", 9, theme.muted, false));
         row.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView pro = label("♛  Pro", 9, theme.accent, true);
+        TextView pro = label("♛  Pro", 10, 0xFFC58BFF, true);
         pro.setGravity(Gravity.CENTER);
-        pro.setPadding(dp(9), dp(7), dp(9), dp(7));
-        pro.setBackground(panel(theme.accentSoft, theme.stroke, 15));
+        pro.setPadding(dp(11), dp(7), dp(11), dp(7));
+        pro.setBackground(panel(0xAA211B43, 0x995E53AE, 16));
         addHeaderButton(row, pro, 0);
         pro.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("Ice Pro")
                 .setMessage("VIP cosmetics are planned for a future release: exclusive themes, profile badges and visual effects. Membership is not active in this alpha, and all core gameplay features are intended to remain free.")
                 .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
 
-        TextView notifications = headerIcon("♧");
-        addHeaderButton(row, notifications, dp(5));
+        ImageView notifications = headerImageIcon(R.drawable.ic_bell);
+        addHeaderButton(row, notifications, dp(6));
         notifications.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("Notifications")
                 .setMessage("You're all caught up. Ice update notices will appear here in a future release.")
                 .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
 
         TextView settings = headerIcon("⚙");
-        addHeaderButton(row, settings, dp(5));
+        addHeaderButton(row, settings, dp(6));
         settings.setOnClickListener(v -> changePage("SETTINGS"));
 
-        // Keep window controls on tablet-sized layouts; on narrow phones the
-        // brand plus Pro, notification and Settings remain comfortably tappable.
         if (getResources().getConfiguration().screenWidthDp >= 420) {
             TextView minimize = headerIcon("—");
-            addHeaderButton(row, minimize, dp(5));
+            addHeaderButton(row, minimize, dp(6));
             minimize.setOnClickListener(v -> moveTaskToBack(true));
 
             TextView close = headerIcon("×");
-            addHeaderButton(row, close, dp(4));
+            addHeaderButton(row, close, dp(5));
             close.setOnClickListener(v -> finish());
         }
         return row;
     }
 
-    private TextView headerIcon(String value) {
-        TextView icon = label(value, 16, theme.text, true);
+    private ImageView headerImageIcon(int resource) {
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(resource);
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        icon.setPadding(dp(9), dp(9), dp(9), dp(9));
+        icon.setBackground(panel(theme.surface, theme.stroke, 12));
+        return icon;
+    }
+
+        private TextView headerIcon(String value) {
+        TextView icon = label(value, 19, theme.text, true);
         icon.setGravity(Gravity.CENTER);
-        icon.setBackground(panel(theme.surface, theme.stroke, 10));
+        icon.setBackground(panel(theme.surface, theme.stroke, 12));
         return icon;
     }
 
     private void addHeaderButton(LinearLayout parent, View button, int leftMargin) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(36));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(40));
         if (button instanceof TextView && ((TextView) button).getText().toString().contains("Pro")) {
             lp.width = -2;
         } else {
-            lp.width = dp(36);
+            lp.width = dp(40);
         }
         lp.leftMargin = leftMargin;
         parent.addView(button, lp);
@@ -349,7 +357,7 @@ public final class MainActivity extends Activity {
         FrameLayout hero = new FrameLayout(this);
         GradientDrawable heroOutline = new GradientDrawable();
         heroOutline.setColor(0xFF0B1424);
-        heroOutline.setCornerRadius(dp(17));
+        heroOutline.setCornerRadius(dp(18));
         heroOutline.setStroke(dp(1), theme.stroke);
         hero.setBackground(heroOutline);
         hero.setClipToOutline(true);
@@ -362,98 +370,134 @@ public final class MainActivity extends Activity {
         View scrim = new View(this);
         GradientDrawable scrimGradient = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xF5091425, 0xD4091425, 0x30091425});
-        scrimGradient.setCornerRadius(dp(17));
+                new int[]{0xF5081428, 0xE0081428, 0x48101B36});
+        scrimGradient.setCornerRadius(dp(18));
         scrim.setBackground(scrimGradient);
         hero.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout heroContent = new LinearLayout(this);
         heroContent.setOrientation(LinearLayout.VERTICAL);
-        heroContent.setPadding(dp(13), dp(9), dp(10), dp(8));
-        addTo(heroContent, label("WELCOME TO ICE CLIENT!", 16, theme.text, true), 0, 0, 0, dp(3));
-        addTo(heroContent, label("The ultimate Minecraft launcher for Android.", 9, theme.text, false), 0, 0, 0, dp(2));
-        addTo(heroContent, label("Fast. Powerful. Customizable.", 9, theme.muted, false), 0, 0, 0, dp(6));
-        TextView playNow = smallAction("PLAY NOW   ▶", true);
-        addTo(heroContent, playNow, 0, 0, 0, 0);
+        heroContent.setGravity(Gravity.CENTER_VERTICAL);
+        heroContent.setPadding(dp(18), dp(12), dp(12), dp(12));
+        addTo(heroContent, label("Welcome to Ice Client!", 21, theme.text, true), 0, 0, 0, dp(4));
+        addTo(heroContent, label("The ultimate Minecraft launcher for Android.", 10, theme.text, false), 0, 0, 0, dp(2));
+        addTo(heroContent, label("Fast. Powerful. Customizable.", 10, theme.muted, false), 0, 0, 0, dp(8));
+        TextView playNow = primaryAction("Play Now   ▶");
+        heroContent.addView(playNow, new LinearLayout.LayoutParams(dp(166), dp(42)));
         playNow.setOnClickListener(v -> showRuntimeNotice());
         hero.addView(heroContent, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, dp(116));
-        heroLp.bottomMargin = dp(8);
+
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, dp(150));
+        heroLp.bottomMargin = dp(12);
         content.addView(hero, heroLp);
+
+        LinearLayout dashboardHeading = new LinearLayout(this);
+        dashboardHeading.setOrientation(LinearLayout.HORIZONTAL);
+        dashboardHeading.setGravity(Gravity.CENTER_VERTICAL);
+        dashboardHeading.addView(label("⬡  Your Installations", 15, theme.text, true),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView manageAll = label("Manage All   ›", 9, theme.text, true);
+        manageAll.setGravity(Gravity.CENTER);
+        manageAll.setPadding(dp(12), dp(7), dp(12), dp(7));
+        manageAll.setBackground(panel(theme.surface, theme.stroke, 12));
+        dashboardHeading.addView(manageAll);
+        manageAll.setOnClickListener(v -> changePage("FILES"));
+        add(dashboardHeading, 0, 0, 0, dp(6));
 
         LinearLayout dashboard = new LinearLayout(this);
         dashboard.setOrientation(LinearLayout.HORIZONTAL);
+        dashboard.setGravity(Gravity.TOP);
 
         LinearLayout installation = card();
-        rowTitle(installation, "⬡  YOUR INSTALLATIONS", "MANAGE ALL  ›");
-        TextView manageAll = (TextView) ((LinearLayout) installation.getChildAt(0)).getChildAt(1);
-        manageAll.setOnClickListener(v -> changePage("FILES"));
-
+        installation.setBackground(panel(theme.surface, theme.stroke, 16));
         LinearLayout installDetails = new LinearLayout(this);
         installDetails.setOrientation(LinearLayout.HORIZONTAL);
         installDetails.setGravity(Gravity.CENTER_VERTICAL);
-        TextView block = label("▦", 30, theme.accent, true);
-        block.setGravity(Gravity.CENTER);
-        block.setBackground(panel(theme.accentSoft, theme.stroke, 12));
-        LinearLayout.LayoutParams blockLp = new LinearLayout.LayoutParams(dp(58), dp(58));
-        blockLp.rightMargin = dp(9);
+
+        ImageView block = new ImageView(this);
+        block.setImageResource(R.drawable.grass_block);
+        block.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams blockLp = new LinearLayout.LayoutParams(dp(76), dp(76));
+        blockLp.rightMargin = dp(10);
         installDetails.addView(block, blockLp);
 
         LinearLayout gameInfo = new LinearLayout(this);
         gameInfo.setOrientation(LinearLayout.VERTICAL);
-        addTo(gameInfo, label("Minecraft Bedrock", 12, theme.text, true), 0, 0, 0, dp(2));
-        addTo(gameInfo, label("In-app session", 8, theme.muted, false), 0, 0, 0, dp(5));
-        TextView status = label("●  Ice runtime not connected", 7, 0xFFFFC27A, true);
-        gameInfo.addView(status);
+        gameInfo.setGravity(Gravity.CENTER_VERTICAL);
+        addTo(gameInfo, label("Minecraft Bedrock", 14, theme.text, true), 0, 0, 0, dp(3));
+        addTo(gameInfo, label("In-app session", 9, theme.muted, false), 0, 0, 0, dp(6));
+        gameInfo.addView(label("●  Ice runtime not connected", 8, 0xFFFFC27A, true));
         installDetails.addView(gameInfo, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView edit = label("✎", 18, theme.accent, true);
+        edit.setGravity(Gravity.CENTER);
+        edit.setContentDescription("Edit installation");
+        installDetails.addView(edit, new LinearLayout.LayoutParams(dp(27), dp(40)));
+
+        TextView more = label("⋮", 20, theme.accent, true);
+        more.setGravity(Gravity.CENTER);
+        more.setContentDescription("More installation options");
+        installDetails.addView(more, new LinearLayout.LayoutParams(dp(24), dp(40)));
+
+        TextView launch = primaryAction("Play   ▶");
+        LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(dp(112), dp(54));
+        launchLp.leftMargin = dp(7);
+        installDetails.addView(launch, launchLp);
+        launch.setOnClickListener(v -> showRuntimeNotice());
         installation.addView(installDetails);
 
-        TextView launch = smallAction("LAUNCH ICE SESSION   ▶", true);
-        LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(37));
-        launchLp.topMargin = dp(8);
-        installation.addView(launch, launchLp);
-        launch.setOnClickListener(v -> showRuntimeNotice());
-
-        LinearLayout.LayoutParams installLp = new LinearLayout.LayoutParams(0, -2, 1.45f);
-        installLp.rightMargin = dp(7);
+        LinearLayout.LayoutParams installLp = new LinearLayout.LayoutParams(0, dp(128), 2.05f);
+        installLp.rightMargin = dp(8);
         dashboard.addView(installation, installLp);
 
         LinearLayout quickPanel = card();
-        rowTitle(quickPanel, "ϟ  QUICK TOOLS", "4 ACTIONS");
+        quickPanel.setBackground(panel(theme.surface, theme.stroke, 16));
+        LinearLayout quickTitle = new LinearLayout(this);
+        quickTitle.setOrientation(LinearLayout.HORIZONTAL);
+        quickTitle.setGravity(Gravity.CENTER_VERTICAL);
+        quickTitle.addView(label("ϟ  Quick Tools", 14, theme.text, true),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        quickTitle.addView(label("4 ACTIONS", 8, theme.accent, true));
+        quickPanel.addView(quickTitle);
+
         LinearLayout quickRowOne = new LinearLayout(this);
         quickRowOne.setOrientation(LinearLayout.HORIZONTAL);
         quickRowOne.addView(quickTool("♙", "Add Account", () -> changePage("ACCOUNTS")),
-                new LinearLayout.LayoutParams(0, dp(52), 1f));
-        LinearLayout.LayoutParams q2lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
-        q2lp.leftMargin = dp(5);
+                new LinearLayout.LayoutParams(0, dp(58), 1f));
+        LinearLayout.LayoutParams q2lp = new LinearLayout.LayoutParams(0, dp(58), 1f);
+        q2lp.leftMargin = dp(6);
         quickRowOne.addView(quickTool("▣", "Import World", () -> beginImport("worlds")), q2lp);
-        quickPanel.addView(quickRowOne);
+        LinearLayout.LayoutParams qRowLp = new LinearLayout.LayoutParams(-1, dp(58));
+        qRowLp.topMargin = dp(8);
+        quickPanel.addView(quickRowOne, qRowLp);
+
         LinearLayout quickRowTwo = new LinearLayout(this);
         quickRowTwo.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams qRowLp = new LinearLayout.LayoutParams(-1, dp(52));
-        qRowLp.topMargin = dp(5);
         quickRowTwo.addView(quickTool("⇧", "Export World", () -> exportLatest("worlds")),
-                new LinearLayout.LayoutParams(0, dp(52), 1f));
-        LinearLayout.LayoutParams q4lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
-        q4lp.leftMargin = dp(5);
+                new LinearLayout.LayoutParams(0, dp(58), 1f));
+        LinearLayout.LayoutParams q4lp = new LinearLayout.LayoutParams(0, dp(58), 1f);
+        q4lp.leftMargin = dp(6);
         quickRowTwo.addView(quickTool("⌫", "Clear Cache", this::confirmClearCache), q4lp);
-        quickPanel.addView(quickRowTwo, qRowLp);
+        LinearLayout.LayoutParams qRowTwoLp = new LinearLayout.LayoutParams(-1, dp(58));
+        qRowTwoLp.topMargin = dp(6);
+        quickPanel.addView(quickRowTwo, qRowTwoLp);
         dashboard.addView(quickPanel, new LinearLayout.LayoutParams(0, -2, 1f));
+
         LinearLayout.LayoutParams dashLp = new LinearLayout.LayoutParams(-1, -2);
-        dashLp.bottomMargin = dp(8);
+        dashLp.bottomMargin = dp(12);
         content.addView(dashboard, dashLp);
 
         LinearLayout themeHeading = new LinearLayout(this);
         themeHeading.setOrientation(LinearLayout.HORIZONTAL);
         themeHeading.setGravity(Gravity.CENTER_VERTICAL);
-        themeHeading.addView(label("◉  FEATURED THEMES", 10, theme.text, true),
+        themeHeading.addView(label("◉  Featured Themes", 14, theme.text, true),
                 new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView viewAll = label("VIEW ALL  ›", 8, theme.muted, true);
+        TextView viewAll = label("View All  ›", 9, theme.muted, true);
         themeHeading.addView(viewAll);
-        viewAll.setPadding(dp(8), dp(5), dp(8), dp(5));
+        viewAll.setPadding(dp(9), dp(6), dp(9), dp(6));
         viewAll.setBackground(panel(theme.surface, theme.stroke, 12));
         viewAll.setOnClickListener(v -> changePage("THEMES"));
-        add(themeHeading, 0, 0, 0, dp(5));
+        add(themeHeading, 0, 0, 0, dp(6));
 
         HorizontalScrollView themeScroll = new HorizontalScrollView(this);
         themeScroll.setHorizontalScrollBarEnabled(false);
@@ -461,18 +505,32 @@ public final class MainActivity extends Activity {
         themeTiles.setOrientation(LinearLayout.HORIZONTAL);
         String[] featured = {"Liquid Glass", "Crimson", "Poly Frost", "Ice", "Glacier",
                 "Ruby", "Sapphire", "Emerald", "Netherite"};
-        for (String themeName : featured) {
-            IceTheme choice = IceTheme.find(themeName);
-            LinearLayout tile = card();
-            tile.setPadding(dp(7), dp(6), dp(7), dp(6));
-            View swatch = new View(this);
-            swatch.setBackground(panel(choice.accent, choice.stroke, 8));
-            tile.addView(swatch, new LinearLayout.LayoutParams(-1, dp(24)));
-            TextView themeLabel = label(themeName, 7, theme.text, true);
+        int[] themeImages = {
+                R.drawable.theme_liquid_glass, R.drawable.theme_crimson,
+                R.drawable.theme_poly_frost, R.drawable.theme_ice,
+                R.drawable.theme_glacier, R.drawable.theme_ruby,
+                R.drawable.theme_sapphire, R.drawable.theme_emerald,
+                R.drawable.theme_netherite
+        };
+        for (int i = 0; i < featured.length; i++) {
+            final String themeName = featured[i];
+            boolean selected = themeName.equals(theme.name);
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setPadding(dp(3), dp(3), dp(3), dp(3));
+            tile.setBackground(panel(selected ? theme.accentSoft : theme.surface,
+                    selected ? theme.accent : theme.stroke, 11));
+            ImageView artwork = new ImageView(this);
+            artwork.setImageResource(themeImages[i]);
+            artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            artwork.setBackground(panel(theme.raisedSurface, theme.stroke, 8));
+            artwork.setClipToOutline(true);
+            tile.addView(artwork, new LinearLayout.LayoutParams(-1, dp(48)));
+            TextView themeLabel = label(themeName, 8, theme.text, true);
             themeLabel.setGravity(Gravity.CENTER);
-            addTo(tile, themeLabel, 0, dp(3), 0, 0);
-            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(dp(82), dp(54));
-            tileLp.rightMargin = dp(5);
+            tile.addView(themeLabel, new LinearLayout.LayoutParams(-1, dp(24)));
+            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(dp(94), dp(80));
+            tileLp.rightMargin = dp(6);
             themeTiles.addView(tile, tileLp);
             tile.setOnClickListener(v -> {
                 prefs.edit().putString(KEY_THEME, themeName).apply();
@@ -481,31 +539,45 @@ public final class MainActivity extends Activity {
             });
         }
         themeScroll.addView(themeTiles, new HorizontalScrollView.LayoutParams(-2, -2));
-        add(themeScroll, 0, 0, 0, dp(7));
+        add(themeScroll, 0, 0, 0, dp(8));
 
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
-        footer.setPadding(dp(9), dp(7), dp(9), dp(7));
+        footer.setPadding(dp(11), dp(8), dp(11), dp(8));
         footer.setBackground(panel(theme.surface, theme.stroke, 12));
-        TextView ready = label("●  LAUNCHER READY", 7, theme.accent, true);
+        TextView ready = label("●  Ice launcher ready", 8, 0xFF4BE08B, true);
         footer.addView(ready, new LinearLayout.LayoutParams(0, -2, 1f));
         footer.addView(label("ANDROID " + Build.VERSION.RELEASE + "  •  "
-                + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0].toUpperCase(Locale.ROOT) : "DEVICE"),
-                7, theme.muted, true));
+                + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0].toUpperCase(Locale.ROOT) : "DEVICE")
+                + "   •   BEDROCK ENGINE PENDING", 7, theme.muted, true));
         add(footer, 0, 0, 0, dp(5));
+    }
+
+    private TextView primaryAction(String text) {
+        TextView button = label(text, 10, Color.WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        GradientDrawable gradient = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFF29B8F5, 0xFF365BFA});
+        gradient.setCornerRadius(dp(13));
+        gradient.setStroke(dp(1), 0x663CA9FF);
+        button.setBackground(gradient);
+        button.setClickable(true);
+        button.setFocusable(true);
+        return button;
     }
 
     private View quickTool(String icon, String title, Runnable action) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.HORIZONTAL);
         tile.setGravity(Gravity.CENTER_VERTICAL);
-        tile.setPadding(dp(7), dp(5), dp(5), dp(5));
-        tile.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
+        tile.setPadding(dp(8), dp(6), dp(6), dp(6));
+        tile.setBackground(panel(theme.raisedSurface, theme.stroke, 11));
         TextView glyph = label(icon, 18, theme.accent, true);
         glyph.setGravity(Gravity.CENTER);
-        tile.addView(glyph, new LinearLayout.LayoutParams(dp(27), -1));
-        TextView words = label(title, 8, theme.text, true);
+        tile.addView(glyph, new LinearLayout.LayoutParams(dp(30), -1));
+        TextView words = label(title, 9, theme.text, true);
         words.setGravity(Gravity.CENTER_VERTICAL);
         words.setMaxLines(2);
         tile.addView(words, new LinearLayout.LayoutParams(0, -1, 1f));

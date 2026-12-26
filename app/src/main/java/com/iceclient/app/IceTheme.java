@@ -48,7 +48,7 @@ public final class IceTheme {
         theme("Sapphire", "#0B1935", "#060C1A", "#14264A", "#1B3260", "#F0F5FF", "#AABBDC", "#6D9BFF", "#203D78", "#36578F"),
         theme("Emerald", "#0C261C", "#06140E", "#143629", "#1D4837", "#F0FFF6", "#A9CDB8", "#5DE0A2", "#1D5B40", "#347A59"),
         theme("Netherite", "#202023", "#0B0B0D", "#2B2B31", "#393940", "#F8F4EC", "#BDB5A8", "#D7B47B", "#55432B", "#625747"),
-        glass("Liquid Glass", "#0C1B2C", "#080D17", "#3AFFFFFF", "#50DDF7FF", "#F3FBFF", "#AFC5D7", "#9BEAFF", "#356378", "#70E8F9FF"),
+        glass("Liquid Glass", "#07172A", "#060B16", "#B0122744", "#D0183557", "#F4FAFF", "#AFC3DD", "#59B9FF", "#193C68", "#80518BD0"),
         theme("Crimson", "#260810", "#0D0508", "#35101A", "#4A1523", "#FFF3F5", "#D1A6AF", "#FF315A", "#64182B", "#84263D")
     );
 
