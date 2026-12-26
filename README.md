@@ -35,4 +35,4 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 
 The imported files are stored by Ice; they are not yet installed into Minecraft's private data. Importing a world/pack into the Ice library is not the same as activating it in Bedrock. Direct Minecraft data access and exporting a live world require the version-specific in-app Bedrock runtime/file bridge, which is not implemented yet. The launch button does not open the separate Minecraft app and the app does not request display-over-other-apps permission.
 
-The module catalogue is still a roadmap inventory. Bedrock-dependent modules remain unavailable until connected to a tested Ice runtime.
+Navigation now reuses the existing app shell and only redraws the selected page; profile and module-layout changes also avoid rebuilding the whole launcher. Theme changes intentionally rebuild the shell so colors update everywhere. The module catalogue is still a roadmap inventory. Bedrock-dependent modules remain unavailable until connected to a tested Ice runtime.

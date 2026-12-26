@@ -4,7 +4,7 @@
 
 The new ice-cleanroom-android branch contains an original Android app shell, navigation, theme studio, and demo-only module catalogue. Liquid Glass is the default theme. The 20 presets are Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald, Netherite, Liquid Glass, Crimson, Aurora, Ender, Nether, Sakura, Abyss, Amethyst, Desert, Cyber, Galaxy, Void and Prism.
 
-The Bedrock runtime, game/session adapter, real in-game modules, and device testing are not implemented yet. The ARM64 Rust JNI core currently validates imported archives with bounded decompression and path checks; it is not the Bedrock engine. This roadmap is a target specification, not a claim that features are complete.
+The Android shell now preserves its header/navigation hierarchy during normal page changes and redraws only the page body. The Bedrock runtime, game/session adapter, real in-game modules, and device testing are not implemented yet. The ARM64 Rust JNI core currently validates imported archives with bounded decompression and path checks; it is not the Bedrock engine. This roadmap is a target specification, not a claim that features are complete.
 
 ## Rust native core
 

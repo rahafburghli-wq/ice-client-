@@ -32,6 +32,8 @@ import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.io.File;
 import java.io.FileInputStream;
@@ -65,6 +67,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private IceTheme theme;
     private LinearLayout content;
+    private final Map<String, TextView> navigationButtons = new HashMap<>();
     private String page = "HOME";
     private String selectedCategory = "All";
     private String moduleQuery = "";
@@ -91,7 +94,8 @@ public final class MainActivity extends Activity {
         super.onResume();
         if (prefs != null) {
             applyKeepAwake();
-            if ("HOME".equals(page) && content != null) render();
+            // Rebuild only the current page when returning from Android's file picker.
+            if ("HOME".equals(page) && content != null) renderPage();
         }
     }
 
@@ -102,6 +106,7 @@ public final class MainActivity extends Activity {
     }
 
     private void render() {
+        navigationButtons.clear();
         applySystemBars();
         FrameLayout frame = new FrameLayout(this);
         frame.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -213,11 +218,10 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(47));
             navLp.topMargin = dp(5);
             navItems.addView(nav, navLp);
+            navigationButtons.put(item, nav);
             nav.setOnClickListener(v -> {
                 haptic(v);
-                page = item;
-                prefs.edit().putString(KEY_PAGE, page).apply();
-                render();
+                changePage(item);
             });
         }
         navScroll.addView(navItems, new ScrollView.LayoutParams(-1, -2));
@@ -322,6 +326,7 @@ public final class MainActivity extends Activity {
     }
 
         private void renderPage() {
+        if (content == null) return;
         content.removeAllViews();
         switch (page) {
             case "MODULES": renderModules(); break;
@@ -714,7 +719,7 @@ public final class MainActivity extends Activity {
                 line.addView(select, selectLp);
                 select.setOnClickListener(v -> {
                     prefs.edit().putString(KEY_ACTIVE_ACCOUNT, account).apply();
-                    render();
+                    renderPage();
                 });
                 LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(-1, -2);
                 lineLp.topMargin = dp(5);
@@ -750,7 +755,7 @@ public final class MainActivity extends Activity {
                     accounts.add(value);
                     prefs.edit().putStringSet(KEY_LOCAL_ACCOUNTS, accounts)
                             .putString(KEY_ACTIVE_ACCOUNT, value).apply();
-                    render();
+                    renderPage();
                 }).show();
     }
 
@@ -1054,7 +1059,7 @@ public final class MainActivity extends Activity {
                 moduleLayout = layout;
                 prefs.edit().putString(KEY_MODULE_LAYOUT, moduleLayout).apply();
                 selectedModuleId = "";
-                render();
+                renderPage();
             });
         }
         layoutScroll.addView(layoutOptions, new HorizontalScrollView.LayoutParams(-2, -1));
@@ -1571,10 +1576,24 @@ public final class MainActivity extends Activity {
         parent.addView(view, lp);
     }
 
+    private void updateNavigationSelection() {
+        for (Map.Entry<String, TextView> entry : navigationButtons.entrySet()) {
+            boolean selected = entry.getKey().equals(page);
+            TextView nav = entry.getValue();
+            nav.setTextColor(selected ? 0xFF06182C : theme.muted);
+            nav.setBackground(selected
+                    ? panel(theme.accent, theme.accent, 12)
+                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 12));
+        }
+    }
+
     private void changePage(String next) {
-        page = next;
+        String target = isKnownPage(next) ? next : "HOME";
+        if (target.equals(page)) return;
+        page = target;
         prefs.edit().putString(KEY_PAGE, page).apply();
-        render();
+        updateNavigationSelection();
+        renderPage();
     }
 
     private void haptic(View view) {
