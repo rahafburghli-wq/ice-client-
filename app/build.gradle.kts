@@ -8,8 +8,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 17
-        versionName = "0.9.5-account-ui-signout"
+        versionCode = 18
+        versionName = "0.9.6-microsoft-website-button"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
