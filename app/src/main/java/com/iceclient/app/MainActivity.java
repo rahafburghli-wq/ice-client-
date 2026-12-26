@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_EXPORT_FILE = 4102;
     private static final long MAX_LIBRARY_FILE_BYTES = 512L * 1024L * 1024L;
     private static final int MAX_ZIP_ENTRIES = 100_000;
+    private static final int MODULES_PAGE_SIZE = 24;
     private static final String[] MODULE_LAYOUTS = {"Atlas", "LeviLauncher", "Flarial", "Blueberry", "Ice"};
     private static final String[] PAGES = {"HOME", "MODULES", "THEMES", "FILES", "SETTINGS", "ABOUT"};
 
@@ -78,6 +79,9 @@ public final class MainActivity extends Activity {
     private String moduleLayout = "Ice";
     private String selectedModuleId = "";
     private TextView moduleCountLabel;
+    private int moduleVisibleLimit = MODULES_PAGE_SIZE;
+    private View moduleSearchHost;
+    private Runnable pendingModuleSearch;
     private String pendingImportCategory = "worlds";
     private File pendingExportFile;
     private volatile boolean cancelMicrosoftAuth;
@@ -258,7 +262,7 @@ public final class MainActivity extends Activity {
         navScroll.addView(navItems, new ScrollView.LayoutParams(-1, -2));
         rail.addView(navScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView version = label("v0.9.0\nICE CLIENT", 8, theme.muted, true);
+        TextView version = label("v0.9.3\nICE CLIENT", 8, theme.muted, true);
         version.setGravity(Gravity.CENTER);
         version.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
         rail.addView(version, new LinearLayout.LayoutParams(-1, dp(40)));
@@ -371,8 +375,17 @@ public final class MainActivity extends Activity {
         parent.addView(button, lp);
     }
 
-        private void renderPage() {
+        private void cancelPendingModuleSearch() {
+        if (moduleSearchHost != null && pendingModuleSearch != null) {
+            moduleSearchHost.removeCallbacks(pendingModuleSearch);
+        }
+        pendingModuleSearch = null;
+        moduleSearchHost = null;
+    }
+
+    private void renderPage() {
         if (content == null) return;
+        cancelPendingModuleSearch();
         content.removeAllViews();
         switch (page) {
             case "MODULES": renderModules(); break;
@@ -426,11 +439,8 @@ public final class MainActivity extends Activity {
         heroContent.setGravity(Gravity.CENTER_VERTICAL);
         heroContent.setPadding(dp(18), dp(12), dp(12), dp(12));
         addTo(heroContent, label("Welcome to Ice Client!", 21, theme.text, true), 0, 0, 0, dp(4));
-        addTo(heroContent, label("The ultimate Minecraft launcher for Android.", 10, theme.text, false), 0, 0, 0, dp(2));
-        addTo(heroContent, label("Fast. Powerful. Customizable.", 10, theme.muted, false), 0, 0, 0, dp(8));
-        TextView playNow = primaryAction("Play Now   ▶");
-        heroContent.addView(playNow, new LinearLayout.LayoutParams(dp(166), dp(42)));
-        playNow.setOnClickListener(v -> showRuntimeNotice());
+        addTo(heroContent, label("Your Minecraft Bedrock launcher.", 10, theme.text, false), 0, 0, 0, dp(2));
+        addTo(heroContent, label("Fast. Powerful. Customizable.", 10, theme.muted, false), 0, 0, 0, 0);
         hero.addView(heroContent, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, dp(150));
@@ -462,8 +472,9 @@ public final class MainActivity extends Activity {
 
         ImageView block = new ImageView(this);
         block.setImageResource(R.drawable.grass_block);
+        block.setContentDescription("Minecraft grass block icon");
         block.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams blockLp = new LinearLayout.LayoutParams(dp(76), dp(76));
+        LinearLayout.LayoutParams blockLp = new LinearLayout.LayoutParams(dp(82), dp(82));
         blockLp.rightMargin = dp(10);
         installDetails.addView(block, blockLp);
 
@@ -475,16 +486,6 @@ public final class MainActivity extends Activity {
         gameInfo.addView(label("●  Ice runtime not connected", 8, 0xFFFFC27A, true));
         installDetails.addView(gameInfo, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView edit = label("✎", 18, theme.accent, true);
-        edit.setGravity(Gravity.CENTER);
-        edit.setContentDescription("Edit installation");
-        installDetails.addView(edit, new LinearLayout.LayoutParams(dp(27), dp(40)));
-
-        TextView more = label("⋮", 20, theme.accent, true);
-        more.setGravity(Gravity.CENTER);
-        more.setContentDescription("More installation options");
-        installDetails.addView(more, new LinearLayout.LayoutParams(dp(24), dp(40)));
-
         TextView launch = primaryAction("Play   ▶");
         LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(dp(112), dp(54));
         launchLp.leftMargin = dp(7);
@@ -492,107 +493,10 @@ public final class MainActivity extends Activity {
         launch.setOnClickListener(v -> showRuntimeNotice());
         installation.addView(installDetails);
 
-        LinearLayout.LayoutParams installLp = new LinearLayout.LayoutParams(0, dp(128), 2.05f);
-        installLp.rightMargin = dp(8);
-        dashboard.addView(installation, installLp);
-
-        LinearLayout quickPanel = card();
-        quickPanel.setBackground(panel(theme.surface, theme.stroke, 16));
-        LinearLayout quickTitle = new LinearLayout(this);
-        quickTitle.setOrientation(LinearLayout.HORIZONTAL);
-        quickTitle.setGravity(Gravity.CENTER_VERTICAL);
-        quickTitle.addView(label("ϟ  Quick Tools", 14, theme.text, true),
-                new LinearLayout.LayoutParams(0, -2, 1f));
-        quickTitle.addView(label("4 ACTIONS", 8, theme.accent, true));
-        quickPanel.addView(quickTitle);
-
-        LinearLayout quickRowOne = new LinearLayout(this);
-        quickRowOne.setOrientation(LinearLayout.HORIZONTAL);
-        quickRowOne.addView(quickTool("♙", "Add Account", () -> changePage("ACCOUNTS")),
-                new LinearLayout.LayoutParams(0, dp(58), 1f));
-        LinearLayout.LayoutParams q2lp = new LinearLayout.LayoutParams(0, dp(58), 1f);
-        q2lp.leftMargin = dp(6);
-        quickRowOne.addView(quickTool("▣", "Import World", () -> beginImport("worlds")), q2lp);
-        LinearLayout.LayoutParams qRowLp = new LinearLayout.LayoutParams(-1, dp(58));
-        qRowLp.topMargin = dp(8);
-        quickPanel.addView(quickRowOne, qRowLp);
-
-        LinearLayout quickRowTwo = new LinearLayout(this);
-        quickRowTwo.setOrientation(LinearLayout.HORIZONTAL);
-        quickRowTwo.addView(quickTool("⇧", "Export World", () -> exportLatest("worlds")),
-                new LinearLayout.LayoutParams(0, dp(58), 1f));
-        LinearLayout.LayoutParams q4lp = new LinearLayout.LayoutParams(0, dp(58), 1f);
-        q4lp.leftMargin = dp(6);
-        quickRowTwo.addView(quickTool("⌫", "Clear Cache", this::confirmClearCache), q4lp);
-        LinearLayout.LayoutParams qRowTwoLp = new LinearLayout.LayoutParams(-1, dp(58));
-        qRowTwoLp.topMargin = dp(6);
-        quickPanel.addView(quickRowTwo, qRowTwoLp);
-        dashboard.addView(quickPanel, new LinearLayout.LayoutParams(0, -2, 1f));
-
+        dashboard.addView(installation, new LinearLayout.LayoutParams(-1, dp(128)));
         LinearLayout.LayoutParams dashLp = new LinearLayout.LayoutParams(-1, -2);
         dashLp.bottomMargin = dp(12);
         content.addView(dashboard, dashLp);
-
-        LinearLayout themeHeading = new LinearLayout(this);
-        themeHeading.setOrientation(LinearLayout.HORIZONTAL);
-        themeHeading.setGravity(Gravity.CENTER_VERTICAL);
-        themeHeading.addView(label("◉  Featured Themes", 14, theme.text, true),
-                new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView viewAll = label("View All  ›", 9, theme.muted, true);
-        themeHeading.addView(viewAll);
-        viewAll.setPadding(dp(9), dp(6), dp(9), dp(6));
-        viewAll.setBackground(panel(theme.surface, theme.stroke, 12));
-        viewAll.setOnClickListener(v -> changePage("THEMES"));
-        add(themeHeading, 0, 0, 0, dp(6));
-
-        HorizontalScrollView themeScroll = new HorizontalScrollView(this);
-        themeScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout themeTiles = new LinearLayout(this);
-        themeTiles.setOrientation(LinearLayout.HORIZONTAL);
-        String[] featured = {"Liquid Glass", "Crimson", "Poly Frost", "Ice", "Glacier",
-                "Ruby", "Sapphire", "Emerald", "Netherite", "Aurora", "Ender",
-                "Nether", "Sakura", "Abyss", "Amethyst", "Desert", "Cyber", "Galaxy", "Void", "Prism"};
-        int[] themeImages = {
-                R.drawable.theme_liquid_glass, R.drawable.theme_crimson,
-                R.drawable.theme_poly_frost, R.drawable.theme_ice,
-                R.drawable.theme_glacier, R.drawable.theme_ruby,
-                R.drawable.theme_sapphire, R.drawable.theme_emerald,
-                R.drawable.theme_netherite
-        };
-        for (int i = 0; i < featured.length; i++) {
-            final String themeName = featured[i];
-            boolean selected = themeName.equals(theme.name);
-            LinearLayout tile = new LinearLayout(this);
-            tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setPadding(dp(3), dp(3), dp(3), dp(3));
-            tile.setBackground(panel(selected ? theme.accentSoft : theme.surface,
-                    selected ? theme.accent : theme.stroke, 11));
-            IceTheme candidate = IceTheme.find(themeName);
-            if (i < themeImages.length) {
-                ImageView artwork = new ImageView(this);
-                artwork.setImageResource(themeImages[i]);
-                artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                artwork.setBackground(panel(candidate.raisedSurface, candidate.stroke, 8));
-                artwork.setClipToOutline(true);
-                tile.addView(artwork, new LinearLayout.LayoutParams(-1, dp(48)));
-            } else {
-                tile.addView(themeArtwork(themeName, candidate),
-                        new LinearLayout.LayoutParams(-1, dp(48)));
-            }
-            TextView themeLabel = label(themeName, 8, theme.text, true);
-            themeLabel.setGravity(Gravity.CENTER);
-            tile.addView(themeLabel, new LinearLayout.LayoutParams(-1, dp(24)));
-            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(dp(94), dp(80));
-            tileLp.rightMargin = dp(6);
-            themeTiles.addView(tile, tileLp);
-            tile.setOnClickListener(v -> {
-                prefs.edit().putString(KEY_THEME, themeName).apply();
-                theme = IceTheme.find(themeName);
-                render();
-            });
-        }
-        themeScroll.addView(themeTiles, new HorizontalScrollView.LayoutParams(-2, -2));
-        add(themeScroll, 0, 0, 0, dp(8));
 
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
@@ -1404,6 +1308,7 @@ public final class MainActivity extends Activity {
                 moduleLayout = layout;
                 prefs.edit().putString(KEY_MODULE_LAYOUT, moduleLayout).apply();
                 selectedModuleId = "";
+                moduleVisibleLimit = MODULES_PAGE_SIZE;
                 renderPage();
             });
         }
@@ -1446,6 +1351,7 @@ public final class MainActivity extends Activity {
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
         add(grid, 0, 0, 0, 0);
+        moduleSearchHost = grid;
         renderModuleGrid(grid);
 
         search.addTextChangedListener(new TextWatcher() {
@@ -1453,7 +1359,15 @@ public final class MainActivity extends Activity {
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                 moduleQuery = s == null ? "" : s.toString();
                 selectedModuleId = "";
-                renderModuleGrid(grid);
+                moduleVisibleLimit = MODULES_PAGE_SIZE;
+                if (pendingModuleSearch != null) grid.removeCallbacks(pendingModuleSearch);
+                pendingModuleSearch = () -> {
+                    pendingModuleSearch = null;
+                    if ("MODULES".equals(page) && grid.getParent() != null) {
+                        renderModuleGrid(grid);
+                    }
+                };
+                grid.postDelayed(pendingModuleSearch, 180L);
             }
             @Override public void afterTextChanged(Editable s) {}
         });
@@ -1487,6 +1401,7 @@ public final class MainActivity extends Activity {
             haptic(v);
             selectedCategory = category;
             selectedModuleId = "";
+            moduleVisibleLimit = MODULES_PAGE_SIZE;
             renderPage();
         });
     }
@@ -1498,35 +1413,53 @@ public final class MainActivity extends Activity {
     private void renderModuleGrid(LinearLayout grid) {
         grid.removeAllViews();
         List<IceModule> filtered = IceModuleCatalog.filter(selectedCategory, moduleQuery);
-        moduleCountLabel.setText(filtered.size() + " / " + IceModuleCatalog.ALL.size());
+        int visibleCount = Math.min(moduleVisibleLimit, filtered.size());
+        moduleCountLabel.setText(visibleCount + " shown / " + filtered.size() + " found");
+
         if (!filtered.isEmpty()) {
             boolean selectedExists = false;
-            for (IceModule module : filtered) if (module.id.equals(selectedModuleId)) selectedExists = true;
+            for (IceModule module : filtered) {
+                if (module.id.equals(selectedModuleId)) selectedExists = true;
+            }
             if (!selectedExists) selectedModuleId = filtered.get(0).id;
         }
 
+        List<IceModule> visible = new ArrayList<>(filtered.subList(0, visibleCount));
         switch (moduleLayout) {
             case "Atlas":
-                renderAtlasLayout(grid, filtered);
+                renderAtlasLayout(grid, visible);
                 break;
             case "LeviLauncher":
-                renderLeviLayout(grid, filtered);
+                renderLeviLayout(grid, visible);
                 break;
             case "Flarial":
-                renderFlarialLayout(grid, filtered);
+                renderFlarialLayout(grid, visible);
                 break;
             case "Blueberry":
-                renderBlueberryLayout(grid, filtered);
+                renderBlueberryLayout(grid, visible);
                 break;
             default:
-                renderIceLayout(grid, filtered);
+                renderIceLayout(grid, visible);
                 break;
         }
+
         if (filtered.isEmpty()) {
             LinearLayout empty = card();
             addTo(empty, label("NO MODULES FOUND", 11, theme.text, true), 0, 0, 0, dp(5));
             addTo(empty, label("Try another search or choose a different category.", 9, theme.muted, false), 0, 0, 0, 0);
             grid.addView(empty);
+        } else if (visibleCount < filtered.size()) {
+            TextView loadMore = smallAction(
+                    "LOAD MORE  •  " + (filtered.size() - visibleCount) + " LEFT", true);
+            LinearLayout.LayoutParams loadMoreLp = new LinearLayout.LayoutParams(-1, dp(36));
+            loadMoreLp.topMargin = dp(3);
+            loadMoreLp.bottomMargin = dp(8);
+            grid.addView(loadMore, loadMoreLp);
+            loadMore.setOnClickListener(v -> {
+                haptic(v);
+                moduleVisibleLimit = Math.min(filtered.size(), moduleVisibleLimit + MODULES_PAGE_SIZE);
+                renderModuleGrid(grid);
+            });
         }
     }
 
@@ -1830,7 +1763,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout about = card();
         rowTitle(about, "ICE CLIENT", "ANDROID FIRST");
-        addTo(about, label("Clean-room source • 0.2 Alpha • Liquid Glass and Crimson included", 9, theme.muted, false), 0, dp(6), 0, 0);
+        addTo(about, label("Clean-room source • v0.9.3 • Liquid Glass and Crimson included", 9, theme.muted, false), 0, dp(6), 0, 0);
         add(about, 0, 0, 0, dp(7));
     }
 
