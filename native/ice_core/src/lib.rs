@@ -3,7 +3,7 @@ use std::io::Read;
 
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jint, jlong, JNI_FALSE, JNI_TRUE};
-use jni::EnvUnowned;
+use jni::JNIEnv;
 use zip::ZipArchive;
 
 fn is_safe_entry_name(name: &str) -> bool {
@@ -43,10 +43,6 @@ fn validate_archive(path: &str, max_expanded_bytes: u64, max_entries: usize) -> 
         return false;
     }
 
-    if archive.validate_header_consistency().is_err() {
-        return false;
-    }
-
     let mut expanded_bytes = 0_u64;
     let mut buffer = [0_u8; 16 * 1024];
 
@@ -56,11 +52,7 @@ fn validate_archive(path: &str, max_expanded_bytes: u64, max_entries: usize) -> 
             Err(_) => return false,
         };
 
-        let entry_name = match entry.name() {
-            Ok(name) => name,
-            Err(_) => return false,
-        };
-        if !is_safe_entry_name(entry_name.as_ref()) {
+        if !is_safe_entry_name(entry.name()) {
             return false;
         }
 
@@ -82,27 +74,28 @@ fn validate_archive(path: &str, max_expanded_bytes: u64, max_entries: usize) -> 
     true
 }
 
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_iceclient_app_NativeCore_nativeValidateArchivePath<'caller>(
-    mut unowned_env: EnvUnowned<'caller>,
-    _class: JClass<'caller>,
-    path: JString<'caller>,
+#[no_mangle]
+pub extern "system" fn Java_com_iceclient_app_NativeCore_nativeValidateArchivePath(
+    mut env: JNIEnv,
+    _class: JClass,
+    path: JString,
     max_expanded_bytes: jlong,
     max_entries: jint,
 ) -> jboolean {
-    let outcome = unowned_env.with_env(|_env| -> Result<jboolean, jni::errors::Error> {
-        if max_expanded_bytes <= 0 || max_entries <= 0 {
-            return Ok(JNI_FALSE);
-        }
-        let path_text = path.to_string();
-        Ok(if validate_archive(&path_text, max_expanded_bytes as u64, max_entries as usize) {
-            JNI_TRUE
-        } else {
-            JNI_FALSE
-        })
-    });
+    if max_expanded_bytes <= 0 || max_entries <= 0 {
+        return JNI_FALSE;
+    }
 
-    outcome.resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+    let path_text: String = match env.get_string(&path) {
+        Ok(value) => value.into(),
+        Err(_) => return JNI_FALSE,
+    };
+
+    if validate_archive(&path_text, max_expanded_bytes as u64, max_entries as usize) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
 }
 
 #[cfg(test)]
