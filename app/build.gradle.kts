@@ -8,8 +8,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 18
-        versionName = "0.9.6-microsoft-website-button"
+        versionCode = 19
+        versionName = "0.9.7-ice-glass-dialogs"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
