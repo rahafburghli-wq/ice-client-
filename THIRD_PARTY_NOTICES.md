@@ -1,11 +1,18 @@
-# Third-party notices
+# Third-party runtime notices
 
-## MinecraftAuth 5.0.2
+## LeviLauncher Android
 
-Ice Client uses the unmodified `net.raphimc:MinecraftAuth:5.0.2` library by RaphiMC for Microsoft device-code authentication and the Xbox Live / Minecraft Bedrock token flow.
+Ice's in-process Android Bedrock runtime integration uses the pinned source submodule at `third_party/LeviLauncher-Android` from LiteLDev/LeviLauncher-Android.
 
-- Project: https://github.com/RaphiMC/MinecraftAuth
-- License: GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later).
-- The complete license text is included at `licenses/MinecraftAuth-LGPL-3.0.txt`.
-- The dependency is pulled from Maven Central. Ice does not copy LeviLauncher source files or ship LeviLauncher classes.
+Source: https://github.com/LiteLDev/LeviLauncher-Android  
+License: Apache License 2.0 (see `third_party/LeviLauncher-Android/LICENSE`).
 
+Ice-specific runtime integration is isolated in `:levi_runtime` and the Ice application layer. The return-to-launcher behavior is modified to return to Ice rather than LeviLauncher's launcher screen.
+
+## Pojav Controls
+
+The runtime uses the Pojav Controls module from the same upstream repository. Its separate `LICENSE` and `NOTICE` are retained in the pinned submodule. The module is licensed under LGPL-3.0.
+
+## Minecraft
+
+Ice does not bundle a Minecraft APK, game assets, account tokens or proprietary Minecraft native libraries. The player must have the official Minecraft Bedrock app installed and own a valid license. The runtime uses the installed app's own APK/split files and native libraries, and retains Play Store validation. Minecraft is a Mojang/Microsoft product; Ice is not affiliated with or endorsed by Mojang or Microsoft.

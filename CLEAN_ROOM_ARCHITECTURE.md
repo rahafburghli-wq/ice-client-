@@ -2,7 +2,7 @@
 
 ## Source boundary
 
-The `ice-cleanroom-android` app is built only from Ice-owned Android source and build configuration. It does not clone LeviLauncher or Xelo Client, run their patchers, inherit their Activities, or package their UI resources or runtime code.
+Ice keeps its own launcher UI, navigation, themes, file library, and LeviMC catalogue. The Bedrock runtime uses the pinned `LiteLDev/LeviLauncher-Android` source submodule under Apache License 2.0. The Pojav Controls dependency retains its separate LGPL-3.0 license and NOTICE. The player must install and own the official Google Play Minecraft app; Ice does not bundle a Minecraft APK or proprietary game assets.
 
 ## Implemented launcher features
 
@@ -26,9 +26,14 @@ The `ice-cleanroom-android` app is built only from Ice-owned Android source and 
 - File export streams a staged archive to a user-selected destination.
 - Cache cleanup does not touch the Ice library.
 
-## Runtime boundary and limitations
+## Bedrock runtime
 
-The app does not start the standalone Minecraft Activity and does not request `SYSTEM_ALERT_WINDOW`. The Bedrock runtime remains an interface boundary only; no compatible Mojang `MainActivity` host, installed-APK runtime extraction, game-library loader, or in-game Ice overlay is currently integrated. Staging an archive in Ice's private storage does not install it into Minecraft. Direct Bedrock world access, pack activation, live world export and in-app gameplay require the target-version in-process Bedrock runtime and file/session bridge.
+- Play prepares the official installed release with LeviLauncher's Android runtime pipeline, including the Mojang GameActivity host, loading screen, ARM64 library extraction, native dependency loader, version checks and game Activity lifecycle.
+- The Minecraft Activity runs inside Ice's process. The runtime continues to validate the official Google Play installation; Ice does not bypass Minecraft licensing or include game binaries.
+- An Ice-branded in-game button is attached to the Minecraft Activity's own decor view. It opens an Ice panel without requesting Android's system-overlay permission.
+- On game exit, the runtime returns to Ice's MainActivity rather than opening LeviLauncher's launcher UI.
+- The build must pass CI compilation and archive checks; physical launch testing on a device is still required.
+- Pack activation, world access/export and Ice-specific module hooks still require their own implementation and validation.
 
 ## LeviMC and external package inspection
 

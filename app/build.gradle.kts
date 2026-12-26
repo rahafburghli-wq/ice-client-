@@ -3,21 +3,22 @@ plugins {
 }
 android {
     namespace = "com.iceclient.app"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.iceclient.app"
-        minSdk = 26
-        targetSdk = 34
-        versionCode = 26
-        versionName = "0.9.14-levimc-refresh"
+        minSdk = 28
+        targetSdk = 35
+        versionCode = 27
+        versionName = "0.9.15-levi-runtime"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
 dependencies {
+    implementation(project(":levi_runtime"))
     implementation("net.raphimc:MinecraftAuth:5.0.2")
     testImplementation("junit:junit:4.13.2")
     // Android's local-unit-test org.json stubs throw "not mocked".
