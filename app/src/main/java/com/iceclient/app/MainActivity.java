@@ -3,6 +3,7 @@ package com.iceclient.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -30,6 +31,7 @@ import java.util.Locale;
  * separate; this Activity contains no third-party launcher classes or code.
  */
 public final class MainActivity extends Activity {
+    private static final String MINECRAFT_PACKAGE = "com.mojang.minecraftpe";
     private static final String PREFS = "ice_cleanroom_preferences";
     private static final String KEY_THEME = "theme";
     private static final String KEY_PAGE = "last_page";
@@ -59,7 +61,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (prefs != null) applyKeepAwake();
+        if (prefs != null) {
+            applyKeepAwake();
+            if ("HOME".equals(page) && content != null) render();
+        }
     }
 
     private boolean isKnownPage(String value) {
@@ -248,6 +253,25 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private boolean isMinecraftInstalled() {
+        // Android package visibility is declared for this package in the manifest.
+        // This checks only whether Android can resolve a launcher Activity; it does
+        // not inspect installer source, purchase state, signatures or licences.
+        return getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE) != null;
+    }
+
+    private boolean launchMinecraft() {
+        Intent intent = getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE);
+        if (intent == null) return false;
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+            return true;
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
     private void renderHome() {
         LinearLayout heroRow = new LinearLayout(this);
         heroRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -261,10 +285,24 @@ public final class MainActivity extends Activity {
         status.setGravity(Gravity.CENTER_VERTICAL);
         status.setPadding(dp(9), dp(7), dp(9), dp(7));
         status.setBackground(panel(theme.accentSoft, theme.stroke, 11));
-        addTo(status, label("BEDROCK ENGINE", 8, theme.accent, true), 0, 0, dp(7), 0);
-        status.addView(label("NOT CONNECTED", 8, theme.text, true));
+        addTo(status, label("MINECRAFT BEDROCK", 8, theme.accent, true), 0, 0, dp(7), 0);
+        status.addView(label(isMinecraftInstalled() ? "INSTALLED" : "NOT FOUND", 8, theme.text, true));
         addTo(hero, status, 0, 0, 0, dp(8));
-        addTo(hero, smallAction("RUNTIME NOT READY", false), 0, 0, 0, 0);
+        TextView launchButton = smallAction("LAUNCH MINECRAFT", true);
+        addTo(hero, launchButton, 0, 0, 0, 0);
+        launchButton.setOnClickListener(v -> {
+            haptic(v);
+            if (!launchMinecraft()) {
+                String message = isMinecraftInstalled()
+                        ? "Android could not open Minecraft. Check that the installed app can launch normally."
+                        : "Minecraft Bedrock was not found on this device. Install it, then return to Ice Client.";
+                new AlertDialog.Builder(this)
+                        .setTitle(isMinecraftInstalled() ? "Launch failed" : "Minecraft not found")
+                        .setMessage(message)
+                        .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
+                        .show();
+            }
+        });
 
         LinearLayout featureColumn = new LinearLayout(this);
         featureColumn.setOrientation(LinearLayout.VERTICAL);

@@ -12,6 +12,7 @@ The `ice-cleanroom-android` app is built only from Ice-owned Android source and 
 - Searchable module catalogue with category filters.
 - Ice-owned module metadata and descriptions.
 - Local app preferences for haptics and keeping the screen awake.
+- Minecraft Bedrock package visibility and a standard Android launch-intent handoff. Ice does not check installer source; Minecraft retains its own startup/licensing behavior.
 - JVM tests for theme and module catalogue integrity and filtering.
 - Explicit runtime boundary interface in `runtime/BedrockRuntimeAdapter.java`.
 
