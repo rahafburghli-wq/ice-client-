@@ -20,4 +20,7 @@ android {
 dependencies {
     implementation("net.raphimc:MinecraftAuth:5.0.2")
     testImplementation("junit:junit:4.13.2")
+    // Android's local-unit-test org.json stubs throw "not mocked".
+    // Use the real JSON implementation while running JVM tests.
+    testImplementation("org.json:json:20240303")
 }
