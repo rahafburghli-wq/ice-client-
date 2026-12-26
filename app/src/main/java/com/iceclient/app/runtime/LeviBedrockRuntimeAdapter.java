@@ -80,7 +80,7 @@ public final class LeviBedrockRuntimeAdapter implements BedrockRuntimeAdapter {
 
         try {
             state = State.PREPARING;
-            notify(listener, state, "Preparing the installed Minecraft runtime…");
+            dispatchState(listener, state, "Preparing the installed Minecraft runtime…");
 
             VersionManager versionManager = VersionManager.get(activity);
             versionManager.reload();
@@ -101,7 +101,7 @@ public final class LeviBedrockRuntimeAdapter implements BedrockRuntimeAdapter {
                 @Override
                 public void onLaunchStarted() {
                     state = State.RUNNING;
-                    notify(listener, state, "Minecraft is launching inside Ice.");
+                    dispatchState(listener, state, "Minecraft is launching inside Ice.");
                 }
 
                 @Override
@@ -120,13 +120,13 @@ public final class LeviBedrockRuntimeAdapter implements BedrockRuntimeAdapter {
     @Override
     public void stop(Listener listener) {
         state = State.STOPPING;
-        notify(listener, state, "Closing Minecraft…");
+        dispatchState(listener, state, "Closing Minecraft…");
         Activity gameActivity = MinecraftActivityState.getCurrentActivity();
         if (gameActivity != null) {
             gameActivity.runOnUiThread(gameActivity::finish);
         }
         state = State.IDLE;
-        notify(listener, state, "Minecraft closed.");
+        dispatchState(listener, state, "Minecraft closed.");
     }
 
     private MinecraftAppLauncher.Installation releaseInstallation() {
@@ -145,10 +145,10 @@ public final class LeviBedrockRuntimeAdapter implements BedrockRuntimeAdapter {
 
     private void fail(Listener listener, String detail) {
         state = State.FAILED;
-        notify(listener, state, detail);
+        dispatchState(listener, state, detail);
     }
 
-    private static void notify(Listener listener, State state, String detail) {
+    private static void dispatchState(Listener listener, State state, String detail) {
         if (listener != null) listener.onStateChanged(state, detail);
     }
 }
