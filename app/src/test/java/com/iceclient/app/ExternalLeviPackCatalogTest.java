@@ -1,7 +1,8 @@
 package com.iceclient.app;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
-import static org.junit.Assert.*;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -9,44 +10,94 @@ import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import static org.junit.Assert.*;
+
 public class ExternalLeviPackCatalogTest {
-    private File archive(String entryName, String json) throws Exception {
-        File file = File.createTempFile("ice-pack-test", ".levipack");
+    private File createNativePack() throws Exception {
+        JSONObject manifest = new JSONObject()
+                .put("type", "preload-native")
+                .put("name", "My Android Mod")
+                .put("author", "Ice Test")
+                .put("version", "0.1.0")
+                .put("entry", "libmy_mod.so")
+                .put("minecraft_versions", new JSONArray().put("1.26.*"));
+
+        JSONObject properties = new JSONObject()
+                .put("enabled", new JSONObject()
+                        .put("type", "boolean").put("title", "Enabled")
+                        .put("description", "Turns the mod on or off.").put("default", true))
+                .put("zoom", new JSONObject()
+                        .put("type", "integer").put("title", "Zoom level")
+                        .put("minimum", 1).put("maximum", 8).put("default", 3))
+                .put("message", new JSONObject()
+                        .put("type", "string").put("title", "Message")
+                        .put("default", "Hello Ice"));
+        JSONObject schema = new JSONObject()
+                .put("title", "My Mod Config")
+                .put("type", "object")
+                .put("properties", properties);
+        JSONObject config = new JSONObject()
+                .put("enabled", true)
+                .put("zoom", 3)
+                .put("message", "Hello Ice");
+
+        File file = File.createTempFile("ice-native-pack", ".levipack");
         try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(file))) {
-            zip.putNextEntry(new ZipEntry(entryName));
-            zip.write(json.getBytes(StandardCharsets.UTF_8));
+            put(zip, "my_mod/manifest.json", manifest.toString());
+            put(zip, "my_mod/config/config.schema.json", schema.toString());
+            put(zip, "my_mod/config/config.json", config.toString());
+            zip.putNextEntry(new ZipEntry("my_mod/libmy_mod.so"));
+            zip.write(new byte[]{0, 1, 2, 3});
             zip.closeEntry();
         }
         file.deleteOnExit();
         return file;
     }
 
-    @Test
-    public void readsOnlyExplicitIceModuleManifestAndItsSettings() throws Exception {
-        String json = "{\\"format\\":\\"ice.external-pack/v1\\",\\"name\\":\\"Sample Pack\\","
-                + "\\"description\\":\\"Test bundle\\",\\"modules\\":[{\\"id\\":\\"zoom-addon\\","
-                + "\\"name\\":\\"Zoom Add-on\\",\\"description\\":\\"Extra zoom control\\","
-                + "\\"settings\\":[{\\"id\\":\\"level\\",\\"name\\":\\"Zoom level\\","
-                + "\\"type\\":\\"slider\\",\\"min\\":1,\\"max\\":8,\\"default\\":3},"
-                + "{\\"id\\":\\"enabled\\",\\"name\\":\\"Enabled\\",\\"type\\":\\"toggle\\","
-                + "\\"default\\":true}]}]}";
-        ExternalLeviPackCatalog.Pack pack = ExternalLeviPackCatalog.inspect(
-                archive("ice-manifest.json", json));
-        assertTrue(pack.hasIceManifest);
-        assertEquals("Sample Pack", pack.name);
-        assertEquals(1, pack.modules.size());
-        assertEquals("Zoom Add-on", pack.modules.get(0).name);
-        assertEquals(2, pack.modules.get(0).settings.size());
-        assertEquals(3, pack.modules.get(0).settings.get(0).defaultValue);
-        assertTrue(pack.modules.get(0).settings.get(1).defaultChecked);
+    private File createOrdinaryMinecraftPack() throws Exception {
+        JSONObject manifest = new JSONObject()
+                .put("format_version", 2)
+                .put("header", new JSONObject().put("name", "Resource Pack"))
+                .put("modules", new JSONArray().put(
+                        new JSONObject().put("type", "resources").put("uuid", "example")));
+        File file = File.createTempFile("ice-resource-pack", ".levipack");
+        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(file))) {
+            put(zip, "resource_pack/manifest.json", manifest.toString());
+        }
+        file.deleteOnExit();
+        return file;
+    }
+
+    private void put(ZipOutputStream zip, String path, String text) throws Exception {
+        zip.putNextEntry(new ZipEntry(path));
+        zip.write(text.getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+    }
+
+    private ExternalLeviPackCatalog.Setting findSetting(
+            ExternalLeviPackCatalog.Module module, String id) {
+        for (ExternalLeviPackCatalog.Setting setting : module.settings) {
+            if (id.equals(setting.id)) return setting;
+        }
+        return null;
     }
 
     @Test
-    public void doesNotMistakeOrdinaryMinecraftPackModulesForIceModules() throws Exception {
-        String json = "{\\"header\\":{\\"name\\":\\"Resource Pack\\"},"
-                + "\\"modules\\":[{\\"type\\":\\"resources\\",\\"uuid\\":\\"example\\"}]}";
-        ExternalLeviPackCatalog.Pack pack = ExternalLeviPackCatalog.inspect(
-                archive("manifest.json", json));
+    public void readsNativeLeviPackManifestAndConfigSchema() throws Exception {
+        ExternalLeviPackCatalog.Pack pack = ExternalLeviPackCatalog.inspect(createNativePack());
+        assertTrue(pack.hasIceManifest);
+        assertEquals("My Android Mod", pack.modules.get(0).name);
+        assertTrue(pack.status.contains("1 MOD"));
+        assertTrue(pack.modules.get(0).description.contains("Native library detected"));
+        assertEquals(3, findSetting(pack.modules.get(0), "zoom").defaultValue);
+        assertTrue(findSetting(pack.modules.get(0), "enabled").defaultChecked);
+        assertEquals("Hello Ice", findSetting(pack.modules.get(0), "message").defaultText);
+    }
+
+    @Test
+    public void doesNotTreatOrdinaryMinecraftManifestAsNativeMod() throws Exception {
+        ExternalLeviPackCatalog.Pack pack =
+                ExternalLeviPackCatalog.inspect(createOrdinaryMinecraftPack());
         assertFalse(pack.hasIceManifest);
         assertTrue(pack.modules.isEmpty());
     }
