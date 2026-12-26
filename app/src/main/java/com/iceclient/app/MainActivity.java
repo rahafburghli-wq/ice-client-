@@ -3,7 +3,6 @@ package com.iceclient.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
-import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -31,7 +30,6 @@ import java.util.Locale;
  * separate; this Activity contains no third-party launcher classes or code.
  */
 public final class MainActivity extends Activity {
-    private static final String MINECRAFT_PACKAGE = "com.mojang.minecraftpe";
     private static final String PREFS = "ice_cleanroom_preferences";
     private static final String KEY_THEME = "theme";
     private static final String KEY_PAGE = "last_page";
@@ -39,7 +37,7 @@ public final class MainActivity extends Activity {
     private static final String KEY_KEEP_AWAKE = "keep_awake";
     private static final String KEY_MODULE_LAYOUT = "module_layout";
     private static final String[] MODULE_LAYOUTS = {"Atlas", "LeviLauncher", "Flarial", "Blueberry", "Ice"};
-    private static final String[] PAGES = {"HOME", "MODULES", "THEMES", "SETTINGS"};
+    private static final String[] PAGES = {"HOME", "MODULES", "THEMES", "FILES", "SETTINGS", "ABOUT"};
 
     private SharedPreferences prefs;
     private IceTheme theme;
@@ -158,33 +156,36 @@ public final class MainActivity extends Activity {
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        rail.setPadding(dp(4), dp(5), dp(4), dp(5));
-        rail.setBackground(panel(theme.surface, theme.stroke, 20));
+        rail.setPadding(dp(3), dp(5), dp(3), dp(5));
+        rail.setBackground(panel(theme.surface, theme.stroke, 19));
 
-        TextView logo = label("I", 23, theme.accent, true);
+        TextView logo = label("❄", 22, theme.accent, true);
         logo.setGravity(Gravity.CENTER);
-        logo.setBackground(panel(theme.accentSoft, theme.stroke, 14));
-        rail.addView(logo, new LinearLayout.LayoutParams(dp(40), dp(38)));
+        logo.setBackground(panel(theme.accentSoft, theme.stroke, 13));
+        rail.addView(logo, new LinearLayout.LayoutParams(dp(36), dp(34)));
 
-        TextView brand = label("ICE", 9, theme.text, true);
+        TextView brand = label("ICE CLIENT", 7, theme.text, true);
         brand.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, dp(20));
+        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, dp(16));
         brandLp.topMargin = dp(2);
         rail.addView(brand, brandLp);
 
-        View gap = new View(this);
-        rail.addView(gap, new LinearLayout.LayoutParams(1, dp(7)));
-
+        ScrollView navScroll = new ScrollView(this);
+        navScroll.setFillViewport(false);
+        navScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout navItems = new LinearLayout(this);
+        navItems.setOrientation(LinearLayout.VERTICAL);
         for (String item : PAGES) {
-            TextView nav = label(navLabel(item), 8, item.equals(page) ? theme.backgroundBottom : theme.muted, true);
+            TextView nav = label(navLabel(item), 7,
+                    item.equals(page) ? theme.backgroundBottom : theme.muted, true);
             nav.setGravity(Gravity.CENTER);
-            nav.setLineSpacing(0, 0.95f);
             nav.setPadding(dp(1), 0, dp(1), 0);
-            nav.setBackground(item.equals(page) ? panel(theme.accent, theme.accent, 11)
-                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 11));
-            LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(27));
-            navLp.topMargin = dp(4);
-            rail.addView(nav, navLp);
+            nav.setBackground(item.equals(page)
+                    ? panel(theme.accent, theme.accent, 9)
+                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 9));
+            LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(24));
+            navLp.topMargin = dp(3);
+            navItems.addView(nav, navLp);
             nav.setOnClickListener(v -> {
                 haptic(v);
                 page = item;
@@ -192,20 +193,22 @@ public final class MainActivity extends Activity {
                 render();
             });
         }
+        navScroll.addView(navItems, new ScrollView.LayoutParams(-1, -2));
+        rail.addView(navScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        View spacer = new View(this);
-        rail.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
-        TextView version = label("0.2", 8, theme.muted, true);
-        version.setGravity(Gravity.CENTER);
-        rail.addView(version, new LinearLayout.LayoutParams(-1, dp(20)));
+        TextView device = label("ANDROID\nARM64", 6, theme.muted, true);
+        device.setGravity(Gravity.CENTER);
+        rail.addView(device, new LinearLayout.LayoutParams(-1, dp(22)));
         return rail;
     }
 
-    private String navLabel(String item) {
+        private String navLabel(String item) {
         switch (item) {
             case "MODULES": return "MODULES";
             case "THEMES": return "THEMES";
+            case "FILES": return "FILES";
             case "SETTINGS": return "SETTINGS";
+            case "ABOUT": return "ABOUT";
             default: return "HOME";
         }
     }
@@ -220,153 +223,223 @@ public final class MainActivity extends Activity {
         String title;
         String subtitle;
         switch (page) {
-            case "MODULES":
-                title = "Module library";
-                subtitle = "Choose your menu style • " + moduleLayout;
-                break;
-            case "THEMES":
-                title = "Theme studio";
-                subtitle = "Your selected theme styles the whole client";
-                break;
-            case "SETTINGS":
-                title = "Settings";
-                subtitle = "App preferences and client status";
-                break;
-            default:
-                title = "Welcome to Ice";
-                subtitle = "An original Android Bedrock client";
-                break;
+            case "MODULES": title = "Module library"; subtitle = "Choose your menu style • " + moduleLayout; break;
+            case "THEMES": title = "Theme studio"; subtitle = "Make every screen yours"; break;
+            case "FILES": title = "Your library"; subtitle = "Worlds, packs and local files"; break;
+            case "SETTINGS": title = "Settings"; subtitle = "App preferences and runtime status"; break;
+            case "ABOUT": title = "About Ice"; subtitle = "Built independently for Bedrock"; break;
+            default: title = "Ice Client"; subtitle = "The next generation Bedrock experience"; break;
         }
-        titleBlock.addView(label(title, 17, theme.text, true));
-        titleBlock.addView(label(subtitle, 8, theme.muted, false));
+        titleBlock.addView(label(title, 16, theme.text, true));
+        titleBlock.addView(label(subtitle, 7, theme.muted, false));
         row.addView(titleBlock, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView themeChip = label(theme.name.toUpperCase(Locale.ROOT), 8, theme.accent, true);
-        themeChip.setPadding(dp(10), dp(7), dp(10), dp(7));
-        themeChip.setBackground(panel(theme.accentSoft, theme.stroke, 20));
-        row.addView(themeChip);
+        TextView pro = label("♛ PRO", 8, theme.accent, true);
+        pro.setGravity(Gravity.CENTER);
+        pro.setPadding(dp(8), dp(6), dp(8), dp(6));
+        pro.setBackground(panel(theme.accentSoft, theme.stroke, 18));
+        row.addView(pro);
+        pro.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Ice Pro")
+                .setMessage("VIP cosmetics are planned for a future release: exclusive themes, profile badges and visual effects. Membership is not active in this alpha, and all core gameplay features are intended to remain free.")
+                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
+
+        TextView notifications = label("♧", 16, theme.text, true);
+        notifications.setGravity(Gravity.CENTER);
+        notifications.setBackground(panel(theme.surface, theme.stroke, 12));
+        LinearLayout.LayoutParams notificationLp = new LinearLayout.LayoutParams(dp(30), dp(29));
+        notificationLp.leftMargin = dp(5);
+        row.addView(notifications, notificationLp);
+        notifications.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Notifications")
+                .setMessage("You're all caught up. Ice update notices will appear here in a future release.")
+                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
         return row;
     }
 
-    private void renderPage() {
+        private void renderPage() {
         content.removeAllViews();
         switch (page) {
             case "MODULES": renderModules(); break;
             case "THEMES": renderThemes(); break;
+            case "FILES": renderFiles(); break;
             case "SETTINGS": renderSettings(); break;
+            case "ABOUT": renderAbout(); break;
             default: renderHome(); break;
         }
     }
 
-    private boolean isMinecraftInstalled() {
-        // Android package visibility is declared for this package in the manifest.
-        // This checks only whether Android can resolve a launcher Activity; it does
-        // not inspect installer source, purchase state, signatures or licences.
-        return getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE) != null;
+    private void showRuntimeNotice() {
+        new AlertDialog.Builder(this)
+                .setTitle("In-app runtime not ready")
+                .setMessage("Ice is being built to host the Bedrock runtime inside Ice Client. This alpha does not contain the native game loader yet, so an Ice session cannot start. Ice will not open the separate Minecraft app, and it does not request Android's display-over-other-apps permission.")
+                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
     }
 
-    private boolean launchMinecraft() {
-        Intent intent = getPackageManager().getLaunchIntentForPackage(MINECRAFT_PACKAGE);
-        if (intent == null) return false;
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivity(intent);
-            return true;
-        } catch (RuntimeException error) {
-            return false;
-        }
+    private void showComingSoon(String feature) {
+        new AlertDialog.Builder(this)
+                .setTitle(feature)
+                .setMessage(feature + " is part of the launcher roadmap, but the file/account integration is not connected in this alpha yet.")
+                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
     }
 
     private void renderHome() {
         LinearLayout heroRow = new LinearLayout(this);
         heroRow.setOrientation(LinearLayout.HORIZONTAL);
 
-        LinearLayout hero = card();
-        addTo(hero, label("BUILT DIFFERENT. BUILT FROM ZERO.", 9, theme.accent, true), 0, 0, 0, dp(6));
-        addTo(hero, label("Your Bedrock client.\nYour rules. Your style.", 23, theme.text, true), 0, 0, 0, dp(8));
-        addTo(hero, label("Clean-room Android shell with its own design system, module catalogue and future Ice runtime.", 10, theme.muted, false), 0, 0, 0, dp(10));
-        LinearLayout status = new LinearLayout(this);
-        status.setOrientation(LinearLayout.HORIZONTAL);
-        status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(dp(9), dp(7), dp(9), dp(7));
-        status.setBackground(panel(theme.accentSoft, theme.stroke, 11));
-        addTo(status, label("MINECRAFT BEDROCK", 8, theme.accent, true), 0, 0, dp(7), 0);
-        status.addView(label(isMinecraftInstalled() ? "INSTALLED" : "NOT FOUND", 8, theme.text, true));
-        addTo(hero, status, 0, 0, 0, dp(8));
-        TextView launchButton = smallAction("LAUNCH MINECRAFT", true);
-        addTo(hero, launchButton, 0, 0, 0, 0);
-        launchButton.setOnClickListener(v -> {
-            haptic(v);
-            if (!launchMinecraft()) {
-                String message = isMinecraftInstalled()
-                        ? "Android could not open Minecraft. Check that the installed app can launch normally."
-                        : "Minecraft Bedrock was not found on this device. Install it, then return to Ice Client.";
-                new AlertDialog.Builder(this)
-                        .setTitle(isMinecraftInstalled() ? "Launch failed" : "Minecraft not found")
-                        .setMessage(message)
-                        .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
-                        .show();
-            }
-        });
+        FrameLayout hero = new FrameLayout(this);
+        GradientDrawable heroBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF173A55, 0xFF10192A, 0xFF0B1220});
+        heroBackground.setCornerRadius(dp(18));
+        heroBackground.setStroke(dp(1), theme.stroke);
+        hero.setBackground(heroBackground);
 
-        LinearLayout featureColumn = new LinearLayout(this);
-        featureColumn.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout themeCard = card();
-        rowTitle(themeCard, "ACTIVE THEME", theme.name.toUpperCase(Locale.ROOT));
-        addTo(themeCard, label(theme.glass
-                ? "Translucent glass layers, soft strokes and cool ambient light."
-                : "A consistent palette across navigation, cards, controls and module screens.", 9, theme.muted, false), 0, dp(6), 0, dp(8));
-        addTo(themeCard, smallAction("OPEN THEME STUDIO", true), 0, 0, 0, 0);
-        themeCard.setOnClickListener(v -> changePage("THEMES"));
+        View heroGlow = glow(theme.accent, 54);
+        FrameLayout.LayoutParams glowLp = new FrameLayout.LayoutParams(dp(150), dp(150), Gravity.TOP | Gravity.END);
+        glowLp.setMargins(0, dp(-55), dp(-45), 0);
+        hero.addView(heroGlow, glowLp);
 
-        LinearLayout catalogueCard = card();
-        rowTitle(catalogueCard, "MODULE CATALOGUE", String.valueOf(IceModuleCatalog.ALL.size()));
-        addTo(catalogueCard, label("Organized categories, searchable entries and clear runtime status.", 9, theme.muted, false), 0, dp(6), 0, dp(8));
-        addTo(catalogueCard, smallAction("BROWSE MODULES", true), 0, 0, 0, 0);
-        catalogueCard.setOnClickListener(v -> changePage("MODULES"));
+        LinearLayout heroContent = new LinearLayout(this);
+        heroContent.setOrientation(LinearLayout.VERTICAL);
+        heroContent.setPadding(dp(12), dp(10), dp(10), dp(9));
+        addTo(heroContent, label("❄  ICE CLIENT  /  ANDROID", 8, theme.accent, true), 0, 0, 0, dp(5));
+        addTo(heroContent, label("A colder way\nto play.", 21, theme.text, true), 0, 0, 0, dp(4));
+        TextView heroCopy = label("A fresh home for your Bedrock experience.", 8, theme.muted, false);
+        heroCopy.setMaxLines(2);
+        addTo(heroContent, heroCopy, 0, 0, 0, dp(7));
 
-        featureColumn.addView(themeCard, new LinearLayout.LayoutParams(-1, 0, 1f));
-        LinearLayout.LayoutParams catLp = new LinearLayout.LayoutParams(-1, 0, 1f);
-        catLp.topMargin = dp(7);
-        featureColumn.addView(catalogueCard, catLp);
+        LinearLayout heroActions = new LinearLayout(this);
+        heroActions.setOrientation(LinearLayout.HORIZONTAL);
+        TextView modulesAction = smallAction("OPEN MODULES", true);
+        TextView themesAction = smallAction("EXPLORE THEMES", true);
+        heroActions.addView(modulesAction);
+        LinearLayout.LayoutParams themesLp = new LinearLayout.LayoutParams(-2, -2);
+        themesLp.leftMargin = dp(5);
+        heroActions.addView(themesAction, themesLp);
+        addTo(heroContent, heroActions, 0, 0, 0, 0);
+        modulesAction.setOnClickListener(v -> changePage("MODULES"));
+        themesAction.setOnClickListener(v -> changePage("THEMES"));
+        hero.addView(heroContent, new FrameLayout.LayoutParams(-1, -1));
 
-        heroRow.addView(hero, new LinearLayout.LayoutParams(0, -1, 1.15f));
-        LinearLayout.LayoutParams featureLp = new LinearLayout.LayoutParams(0, -1, 0.85f);
-        featureLp.leftMargin = dp(8);
-        heroRow.addView(featureColumn, featureLp);
-        add(heroRow, 0, 0, 0, dp(8));
+        LinearLayout installation = card();
+        rowTitle(installation, "YOUR INSTALLATION", "IN-APP SESSION");
+        addTo(installation, label("Minecraft Bedrock", 12, theme.text, true), 0, dp(8), 0, dp(2));
+        addTo(installation, label("Bedrock runtime", 8, theme.muted, false), 0, 0, 0, dp(5));
+        TextView engineStatus = label("●  ENGINE NOT CONNECTED", 7, 0xFFFFC27A, true);
+        engineStatus.setPadding(dp(7), dp(5), dp(7), dp(5));
+        engineStatus.setBackground(panel(0x332C2117, 0x66FFC27A, 8));
+        addTo(installation, engineStatus, 0, 0, 0, dp(7));
+        TextView launchAction = smallAction("LAUNCH ICE SESSION", true);
+        addTo(installation, launchAction, 0, 0, 0, 0);
+        launchAction.setOnClickListener(v -> showRuntimeNotice());
+
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(0, dp(138), 1.12f);
+        heroLp.rightMargin = dp(6);
+        heroRow.addView(hero, heroLp);
+        heroRow.addView(installation, new LinearLayout.LayoutParams(0, dp(138), 0.88f));
+        add(heroRow, 0, 0, 0, dp(9));
+
+        add(label("QUICK TOOLS", 8, theme.accent, true), 0, 0, 0, dp(4));
+        HorizontalScrollView quickScroll = new HorizontalScrollView(this);
+        quickScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout quickTools = new LinearLayout(this);
+        quickTools.setOrientation(LinearLayout.HORIZONTAL);
+        String[][] quick = {
+                {"＋  ADD ACCOUNT", "Microsoft sign-in"},
+                {"↧  IMPORT WORLD", "World library"},
+                {"↥  EXPORT WORLD", "Share a backup"},
+                {"⌫  CLEAR CACHE", "Free local space"}
+        };
+        for (String[] tool : quick) {
+            LinearLayout tile = card();
+            tile.setPadding(dp(8), dp(7), dp(8), dp(7));
+            tile.addView(label(tool[0], 7, theme.text, true));
+            tile.addView(label(tool[1], 6, theme.muted, false));
+            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(dp(104), dp(48));
+            tileLp.rightMargin = dp(5);
+            quickTools.addView(tile, tileLp);
+            tile.setOnClickListener(v -> showComingSoon(tool[0].replace("＋  ", "")
+                    .replace("↧  ", "").replace("↥  ", "").replace("⌫  ", "")));
+        }
+        quickScroll.addView(quickTools, new HorizontalScrollView.LayoutParams(-2, -2));
+        add(quickScroll, 0, 0, 0, dp(9));
+
+        LinearLayout themeHeading = new LinearLayout(this);
+        themeHeading.setOrientation(LinearLayout.HORIZONTAL);
+        themeHeading.setGravity(Gravity.CENTER_VERTICAL);
+        themeHeading.addView(label("FEATURED THEMES", 8, theme.accent, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView viewAll = label("VIEW ALL  →", 7, theme.muted, true);
+        themeHeading.addView(viewAll);
+        viewAll.setOnClickListener(v -> changePage("THEMES"));
+        add(themeHeading, 0, 0, 0, dp(4));
+
+        HorizontalScrollView themeScroll = new HorizontalScrollView(this);
+        themeScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout themeTiles = new LinearLayout(this);
+        themeTiles.setOrientation(LinearLayout.HORIZONTAL);
+        String[] featured = {"Liquid Glass", "Ice", "Crimson"};
+        for (String themeName : featured) {
+            IceTheme choice = IceTheme.find(themeName);
+            LinearLayout tile = card();
+            tile.setPadding(dp(9), dp(7), dp(9), dp(7));
+            TextView swatch = new TextView(this);
+            swatch.setText("●  " + themeName.toUpperCase(Locale.ROOT));
+            swatch.setTextSize(7);
+            swatch.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            swatch.setTextColor(choice.accent);
+            tile.addView(swatch);
+            tile.addView(label("APPLY THEME", 6, theme.muted, false));
+            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(dp(112), dp(42));
+            tileLp.rightMargin = dp(5);
+            themeTiles.addView(tile, tileLp);
+            tile.setOnClickListener(v -> {
+                prefs.edit().putString(KEY_THEME, themeName).apply();
+                theme = IceTheme.find(themeName);
+                render();
+            });
+        }
+        themeScroll.addView(themeTiles, new HorizontalScrollView.LayoutParams(-2, -2));
+        add(themeScroll, 0, 0, 0, dp(8));
 
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
-        addCompactStat(statusRow, "SOURCE", "ICE-OWNED");
-        addCompactStat(statusRow, "THEMES", "9 PRESETS");
-        addCompactStat(statusRow, "GAME MODULES", "RUNTIME PENDING");
+        addCompactStat(statusRow, "PLATFORM", "ANDROID");
+        addCompactStat(statusRow, "ARCHITECTURE", "ARM64");
+        addCompactStat(statusRow, "GAME ENGINE", "PENDING");
         add(statusRow, 0, 0, 0, dp(8));
-
-        LinearLayout next = card();
-        rowTitle(next, "NEXT MILESTONE", "GAME RUNTIME");
-        addTo(next, label("The independent Bedrock session adapter and in-game module bridge must be implemented before gameplay controls can be enabled. No menu switch will pretend to change Minecraft before it is connected.", 10, theme.muted, false), 0, dp(6), 0, 0);
-        add(next, 0, 0, 0, dp(5));
     }
 
-    private void addCompactStat(LinearLayout row, String label, String value) {
-        LinearLayout stat = new LinearLayout(this);
-        stat.setOrientation(LinearLayout.VERTICAL);
-        stat.setPadding(dp(9), dp(7), dp(9), dp(7));
-        stat.setBackground(panel(theme.surface, theme.stroke, 12));
-        stat.addView(label(label, 7, theme.muted, true));
-        stat.addView(label(value, 9, theme.text, true));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-        lp.rightMargin = dp(5);
-        row.addView(stat, lp);
+    private void renderFiles() {
+        pageTitle("Files & Library", "A home for your worlds, packs and client backups.");
+        LinearLayout library = card();
+        rowTitle(library, "WORLD LIBRARY", "COMING SOON");
+        addTo(library, label("Import, organize and export Bedrock worlds from one place. The file-provider workflow is not connected in this alpha yet.", 9, theme.muted, false), 0, dp(7), 0, dp(9));
+        TextView importWorld = smallAction("IMPORT WORLD", true);
+        addTo(library, importWorld, 0, 0, 0, dp(5));
+        importWorld.setOnClickListener(v -> showComingSoon("World import"));
+
+        LinearLayout packs = card();
+        rowTitle(packs, "RESOURCE PACKS", "LIBRARY");
+        addTo(packs, label("Keep your resource packs and client presets organized here. Pack import and export will be added after the file layer is ready.", 9, theme.muted, false), 0, dp(7), 0, dp(9));
+        TextView packAction = smallAction("OPEN PACK LIBRARY", true);
+        addTo(packs, packAction, 0, 0, 0, 0);
+        packAction.setOnClickListener(v -> showComingSoon("Pack library"));
+        add(library, 0, 0, 0, dp(7));
+        add(packs, 0, 0, 0, dp(7));
     }
 
-    private String validModuleLayout(String value) {
-        for (String layout : MODULE_LAYOUTS) if (layout.equals(value)) return value;
-        return "Ice";
+    private void renderAbout() {
+        pageTitle("Made from zero.", "Ice is an original Android-first Bedrock client project.");
+        LinearLayout about = card();
+        rowTitle(about, "PROJECT STATUS", "ANDROID ALPHA");
+        addTo(about, label("Ice has its own app shell, design system, themes and module catalogue. It does not use LeviLauncher or Xelo source code.", 9, theme.muted, false), 0, dp(8), 0, dp(8));
+        rowTitle(about, "IN-APP BEDROCK RUNTIME", "NOT CONNECTED");
+        addTo(about, label("The native runtime loader and tested in-game bridge are still under development. No external Minecraft Activity or display-over-other-apps permission is used by this build.", 9, theme.muted, false), 0, dp(7), 0, 0);
+        add(about, 0, 0, 0, dp(7));
     }
 
-    private void renderModules() {
+        private void renderModules() {
         TextView layoutTitle = label("MENU LAYOUT", 8, theme.accent, true);
         add(layoutTitle, 0, 0, 0, dp(4));
 

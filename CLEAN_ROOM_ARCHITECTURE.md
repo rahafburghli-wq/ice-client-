@@ -6,29 +6,34 @@ The `ice-cleanroom-android` app is built only from Ice-owned Android source and 
 
 ## Current implementation
 
-- Ice-owned Activity, manifest, navigation rail and page system.
-- Landscape-first orientation.
-- Theme tokens for Liquid Glass, Crimson, Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald and Netherite.
-- Searchable module catalogue with category filters.
-- Ice-owned module metadata and descriptions.
+- Ice-owned landscape Activity, navigation rail and page system.
+- Dark navy glassmorphism home screen and Ice-owned visual design tokens.
+- Theme presets: Liquid Glass, Crimson, Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald and Netherite.
+- Searchable module catalogue with category filters and five visual menu layouts.
 - Local app preferences for haptics and keeping the screen awake.
-- Minecraft Bedrock package visibility and a standard Android launch-intent handoff. Ice does not check installer source; Minecraft retains its own startup/licensing behavior.
+- In-app session status UI; no external Minecraft launch-intent handoff.
+- No `SYSTEM_ALERT_WINDOW` / display-over-other-apps permission is requested.
 - JVM tests for theme and module catalogue integrity and filtering.
-- Explicit runtime boundary interface in `runtime/BedrockRuntimeAdapter.java`.
+- An Ice-owned runtime boundary interface in `runtime/BedrockRuntimeAdapter.java`.
 
 ## Module status contract
 
-The module catalogue is a complete roadmap inventory, not proof of game integration. All entries that change Minecraft are marked as requiring the Bedrock runtime. The UI must not enable or imply an in-game effect until there is a real implementation behind the Ice runtime API and the module has been tested in-game.
+The module catalogue is a roadmap inventory, not proof of game integration. All entries that change Minecraft are marked as requiring the Bedrock runtime. The UI must not enable or imply an in-game effect until there is a real implementation behind the Ice runtime API and the module has been tested in-game.
 
 ## Remaining engine milestones
 
-1. Implement a documented Ice-owned Android Bedrock session adapter without copying third-party launcher source.
-2. Establish a supported, licence-respecting game loading path and native module API.
-3. Implement the in-game overlay and module lifecycle.
-4. Connect real module implementations to the catalogue and persisted per-profile settings.
-5. Add module-level tests, compatibility reporting and crash isolation.
-6. Validate launch, import, HUD and gameplay behaviour on a physical Android device.
+1. Implement an Ice-owned Android Bedrock runtime/session loader for the target Minecraft version.
+2. Establish a supported, licence-respecting in-app game loading path and native module API.
+3. Host the Bedrock rendering and input lifecycle inside Ice Client.
+4. Implement the in-game HUD and menu bridge within the game process; avoid a separate Android draw-over-apps overlay where possible.
+5. Connect real module implementations to the catalogue and persisted per-profile settings.
+6. Add module-level tests, compatibility reporting and crash isolation.
+7. Validate launch, worlds, input, HUD and gameplay on a physical Android device.
+
+## Compatibility and safety
+
+The app does not try to embed an arbitrary third-party Android Activity; Android cross-application activity embedding has OS-level opt-in and trust restrictions. The intended architecture is a version-specific in-process Bedrock runtime integration, not an overlay permission workaround.
 
 ## Competitive quality bar
 
-No feature is described as working on the strength of a UI toggle alone. Each module must have a real runtime implementation, defined settings, failure handling and test evidence before it is enabled in a public build.
+No feature is described as working on the strength of a UI control alone. Each module must have a real runtime implementation, defined settings, failure handling and test evidence before it is enabled in a public build.
