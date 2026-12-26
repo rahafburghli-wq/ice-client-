@@ -1797,6 +1797,7 @@ public final class MainActivity extends Activity {
             });
 
             addTo(panelView, label("TOUCHSCREEN BUTTON", 8, theme.accent, true), 0, 0, 0, dp(4));
+            addTo(panelView, label("Only shown while playing with touch controls. Hidden automatically for keyboard/mouse and controller play.", 8, theme.muted, false), 0, 0, 0, dp(5));
             LinearLayout touchRow = new LinearLayout(this);
             touchRow.setOrientation(LinearLayout.HORIZONTAL);
             touchRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1832,7 +1833,7 @@ public final class MainActivity extends Activity {
             });
             addTo(panelView, buttonSize, 0, 0, 0, dp(2));
             addTo(panelView, size, 0, 0, 0, dp(8));
-            addTo(panelView, label("The touch button layout is saved here and will be placed over the game when the Ice in-game runtime is connected.", 8, theme.muted, false), 0, 0, 0, dp(4));
+            addTo(panelView, label("The touch button layout is saved here. The runtime will show it only during touch-control play and hide it for keyboard/mouse or controller input.", 8, theme.muted, false), 0, 0, 0, dp(4));
         } else {
             addTo(panelView, label("This is a setup or background feature, so it does not need a hotkey or touch button.", 8, theme.muted, false), 0, dp(8), 0, dp(4));
         }
