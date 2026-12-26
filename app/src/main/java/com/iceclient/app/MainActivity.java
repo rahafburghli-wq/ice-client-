@@ -333,17 +333,11 @@ public final class MainActivity extends Activity {
         pro.setPadding(dp(13), dp(8), dp(13), dp(8));
         pro.setBackground(panel(0xAA211B43, 0x995E53AE, 17));
         addHeaderButton(row, pro, dp(5));
-        pro.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("Ice Pro")
-                .setMessage("VIP cosmetics are planned for a future release: exclusive themes, profile badges and visual effects. Membership is not active in this alpha, and all core gameplay features are intended to remain free.")
-                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
+        pro.setOnClickListener(v -> showIceInfoDialog("ICE MEMBERSHIP", "Ice Pro", "Exclusive cosmetic themes, profile badges and visual effects are planned for a later release. Pro membership is not active in this alpha. Core gameplay features are intended to remain free.", "GOT IT"));
 
         ImageView notifications = headerImageIcon(R.drawable.ic_bell);
         addHeaderButton(row, notifications, dp(6));
-        notifications.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("Notifications")
-                .setMessage("You're all caught up. Ice update notices will appear here in a future release.")
-                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
+        notifications.setOnClickListener(v -> showIceInfoDialog("ICE UPDATES", "You're all caught up", "There are no new notices right now. Important Ice Client updates and release notes will appear here when available.", "NICE"));
 
         TextView settings = headerIcon("⚙");
         addHeaderButton(row, settings, dp(6));
@@ -411,18 +405,69 @@ public final class MainActivity extends Activity {
         }
     }
 
-        private void showRuntimeNotice() {
-        new AlertDialog.Builder(this)
-                .setTitle("In-app runtime not ready")
-                .setMessage("Ice is being built to host the Bedrock runtime inside Ice Client. This alpha does not contain the native game loader yet, so an Ice session cannot start. Ice will not open the separate Minecraft app, and it does not request Android's display-over-other-apps permission.")
-                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
+        private void showIceInfoDialog(String eyebrow, String title, String message, String actionLabel) {
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setPadding(dp(1), dp(1), dp(1), dp(1));
+        shell.setBackground(panel(theme.stroke, theme.stroke, 22));
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(22), dp(20), dp(22), dp(18));
+        card.setBackground(panel(theme.backgroundBottom, theme.stroke, 21));
+
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.HORIZONTAL);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark = label("❄", 23, theme.accent, true);
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackground(panel(theme.surface, theme.stroke, 12));
+        brand.addView(mark, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        LinearLayout brandText = new LinearLayout(this);
+        brandText.setOrientation(LinearLayout.VERTICAL);
+        addTo(brandText, label("ICE CLIENT", 9, theme.accent, true), 0, 0, 0, dp(3));
+        addTo(brandText, label(eyebrow, 8, theme.muted, true), 0, 0, 0, 0);
+        LinearLayout.LayoutParams brandTextLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        brandTextLp.leftMargin = dp(11);
+        brand.addView(brandText, brandTextLp);
+        addTo(card, brand, 0, 0, 0, dp(18));
+
+        View accentLine = new View(this);
+        accentLine.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{theme.accent, mixColor(theme.accent, theme.accentSoft, 0.45f), 0x00334455}));
+        addTo(card, accentLine, 0, 0, 0, dp(16));
+        addTo(card, label(title, 20, theme.text, true), 0, 0, 0, dp(8));
+        TextView copy = label(message, 11, theme.muted, false);
+        copy.setLineSpacing(dp(3), 1.04f);
+        addTo(card, copy, 0, 0, 0, dp(20));
+
+        TextView action = primaryAction(actionLabel);
+        action.setTextSize(10);
+        card.addView(action, new LinearLayout.LayoutParams(-1, dp(44)));
+        addTo(shell, card, 0, 0, 0, 0);
+
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
+        dialog.setView(shell);
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setDimAmount(0.68f);
+            int width = Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(520));
+            dialog.getWindow().setLayout(width, -2);
+        }
+        action.setOnClickListener(v -> dialog.dismiss());
+    }
+
+    private void showRuntimeNotice() {
+        showIceInfoDialog("GAME RUNTIME", "The game loader isn't ready yet",
+                "Ice's launcher interface is in place, but this alpha does not include the in-app Bedrock runtime loader. The Play button cannot start a game session yet. Ice will not silently open the separate Minecraft app.",
+                "UNDERSTOOD");
     }
 
     private void showComingSoon(String feature) {
-        new AlertDialog.Builder(this)
-                .setTitle(feature)
-                .setMessage(feature + " is part of the launcher roadmap, but the file/account integration is not connected in this alpha yet.")
-                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
+        showIceInfoDialog("COMING TO ICE", feature,
+                feature + " is on the Ice roadmap, but its integration is not connected in this alpha yet. This screen will become functional when that feature is implemented and tested.",
+                "GOT IT");
     }
 
     private void renderHome() {
@@ -1645,12 +1690,9 @@ public final class MainActivity extends Activity {
     }
 
     private void showModuleDetails(IceModule module) {
-        new AlertDialog.Builder(this)
-                .setTitle(module.name)
-                .setMessage(module.description + "\n\nCategory: " + module.category
-                        + "\nStatus: Needs the original Ice Bedrock runtime. This entry is catalogued but does not alter Minecraft in this build.")
-                .setPositiveButton("GOT IT", (dialog, which) -> dialog.dismiss())
-                .show();
+        showIceInfoDialog("MODULE PREVIEW  •  " + module.category.toUpperCase(Locale.ROOT),
+                module.name, module.description + "\n\nThis module is listed in the catalogue, but it will not change Minecraft until the Ice Bedrock runtime is connected and the module is implemented.",
+                "GOT IT");
     }
 
     private void renderThemes() {
