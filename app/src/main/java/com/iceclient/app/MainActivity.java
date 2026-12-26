@@ -18,6 +18,7 @@ import android.text.TextWatcher;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -284,28 +285,38 @@ public final class MainActivity extends Activity {
     }
 
     private void renderHome() {
-        LinearLayout heroRow = new LinearLayout(this);
-        heroRow.setOrientation(LinearLayout.HORIZONTAL);
-
         FrameLayout hero = new FrameLayout(this);
-        GradientDrawable heroBackground = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF173A55, 0xFF10192A, 0xFF0B1220});
-        heroBackground.setCornerRadius(dp(18));
-        heroBackground.setStroke(dp(1), theme.stroke);
-        hero.setBackground(heroBackground);
+        GradientDrawable heroOutline = new GradientDrawable();
+        heroOutline.setColor(0xFF0B1424);
+        heroOutline.setCornerRadius(dp(18));
+        heroOutline.setStroke(dp(1), theme.stroke);
+        hero.setBackground(heroOutline);
+        hero.setClipToOutline(true);
 
-        View heroGlow = glow(theme.accent, 54);
-        FrameLayout.LayoutParams glowLp = new FrameLayout.LayoutParams(dp(150), dp(150), Gravity.TOP | Gravity.END);
-        glowLp.setMargins(0, dp(-55), dp(-45), 0);
-        hero.addView(heroGlow, glowLp);
+        ImageView heroImage = new ImageView(this);
+        heroImage.setImageResource(R.drawable.ice_hero);
+        heroImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable imageOutline = new GradientDrawable();
+        imageOutline.setColor(0xFF0B1424);
+        imageOutline.setCornerRadius(dp(18));
+        heroImage.setBackground(imageOutline);
+        heroImage.setClipToOutline(true);
+        hero.addView(heroImage, new FrameLayout.LayoutParams(-1, -1));
+
+        View scrim = new View(this);
+        GradientDrawable scrimGradient = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xF20A1423, 0xB80A1423, 0x240A1423});
+        scrimGradient.setCornerRadius(dp(18));
+        scrim.setBackground(scrimGradient);
+        hero.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout heroContent = new LinearLayout(this);
         heroContent.setOrientation(LinearLayout.VERTICAL);
-        heroContent.setPadding(dp(12), dp(10), dp(10), dp(9));
-        addTo(heroContent, label("❄  ICE CLIENT  /  ANDROID", 8, theme.accent, true), 0, 0, 0, dp(5));
-        addTo(heroContent, label("A colder way\nto play.", 21, theme.text, true), 0, 0, 0, dp(4));
-        TextView heroCopy = label("A fresh home for your Bedrock experience.", 8, theme.muted, false);
+        heroContent.setPadding(dp(13), dp(10), dp(10), dp(9));
+        addTo(heroContent, label("❄  ICE CLIENT  /  BEDROCK", 8, theme.accent, true), 0, 0, 0, dp(5));
+        addTo(heroContent, label("Your world.\nYour way.", 21, theme.text, true), 0, 0, 0, dp(4));
+        TextView heroCopy = label("A new home for your Minecraft experience.", 8, theme.muted, false);
         heroCopy.setMaxLines(2);
         addTo(heroContent, heroCopy, 0, 0, 0, dp(7));
 
@@ -322,23 +333,33 @@ public final class MainActivity extends Activity {
         themesAction.setOnClickListener(v -> changePage("THEMES"));
         hero.addView(heroContent, new FrameLayout.LayoutParams(-1, -1));
 
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, dp(124));
+        heroLp.bottomMargin = dp(8);
+        content.addView(hero, heroLp);
+
         LinearLayout installation = card();
         rowTitle(installation, "YOUR INSTALLATION", "IN-APP SESSION");
-        addTo(installation, label("Minecraft Bedrock", 12, theme.text, true), 0, dp(8), 0, dp(2));
-        addTo(installation, label("Bedrock runtime", 8, theme.muted, false), 0, 0, 0, dp(5));
+        LinearLayout installRow = new LinearLayout(this);
+        installRow.setOrientation(LinearLayout.HORIZONTAL);
+        installRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout installInfo = new LinearLayout(this);
+        installInfo.setOrientation(LinearLayout.VERTICAL);
+        addTo(installInfo, label("Minecraft Bedrock", 12, theme.text, true), 0, 0, 0, dp(2));
+        addTo(installInfo, label("Bedrock runtime", 8, theme.muted, false), 0, 0, 0, dp(4));
         TextView engineStatus = label("●  ENGINE NOT CONNECTED", 7, 0xFFFFC27A, true);
         engineStatus.setPadding(dp(7), dp(5), dp(7), dp(5));
         engineStatus.setBackground(panel(0x332C2117, 0x66FFC27A, 8));
-        addTo(installation, engineStatus, 0, 0, 0, dp(7));
-        TextView launchAction = smallAction("LAUNCH ICE SESSION", true);
-        addTo(installation, launchAction, 0, 0, 0, 0);
-        launchAction.setOnClickListener(v -> showRuntimeNotice());
+        installInfo.addView(engineStatus);
+        installRow.addView(installInfo, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(0, dp(138), 1.12f);
-        heroLp.rightMargin = dp(6);
-        heroRow.addView(hero, heroLp);
-        heroRow.addView(installation, new LinearLayout.LayoutParams(0, dp(138), 0.88f));
-        add(heroRow, 0, 0, 0, dp(9));
+        TextView launchAction = smallAction("LAUNCH ICE SESSION", true);
+        LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-2, -2);
+        launchLp.leftMargin = dp(6);
+        installRow.addView(launchAction, launchLp);
+        launchAction.setOnClickListener(v -> showRuntimeNotice());
+        installation.addView(installRow);
+        add(installation, 0, 0, 0, dp(9));
 
         add(label("QUICK TOOLS", 8, theme.accent, true), 0, 0, 0, dp(4));
         HorizontalScrollView quickScroll = new HorizontalScrollView(this);
@@ -368,7 +389,8 @@ public final class MainActivity extends Activity {
         LinearLayout themeHeading = new LinearLayout(this);
         themeHeading.setOrientation(LinearLayout.HORIZONTAL);
         themeHeading.setGravity(Gravity.CENTER_VERTICAL);
-        themeHeading.addView(label("FEATURED THEMES", 8, theme.accent, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        themeHeading.addView(label("FEATURED THEMES", 8, theme.accent, true),
+                new LinearLayout.LayoutParams(0, -2, 1f));
         TextView viewAll = label("VIEW ALL  →", 7, theme.muted, true);
         themeHeading.addView(viewAll);
         viewAll.setOnClickListener(v -> changePage("THEMES"));
@@ -410,7 +432,24 @@ public final class MainActivity extends Activity {
         add(statusRow, 0, 0, 0, dp(8));
     }
 
-    private void renderFiles() {
+    private void addCompactStat(LinearLayout row, String title, String value) {
+        LinearLayout stat = new LinearLayout(this);
+        stat.setOrientation(LinearLayout.VERTICAL);
+        stat.setPadding(dp(9), dp(7), dp(9), dp(7));
+        stat.setBackground(panel(theme.surface, theme.stroke, 12));
+        stat.addView(label(title, 7, theme.muted, true));
+        stat.addView(label(value, 9, theme.text, true));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp.rightMargin = dp(5);
+        row.addView(stat, lp);
+    }
+
+    private String validModuleLayout(String value) {
+        for (String layout : MODULE_LAYOUTS) if (layout.equals(value)) return value;
+        return "Ice";
+    }
+
+        private void renderFiles() {
         pageTitle("Files & Library", "A home for your worlds, packs and client backups.");
         LinearLayout library = card();
         rowTitle(library, "WORLD LIBRARY", "COMING SOON");

@@ -4,7 +4,7 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 
 ## Current app shell
 
-- Landscape-first, dark navy glassmorphism launcher with icy accents.
+- Landscape-first, dark navy glassmorphism launcher with icy accents and an original panoramic voxel landscape banner.
 - Navigation for Home, Modules, Themes, Files, Settings and About.
 - Home screen with an in-app session status card, quick-tool shortcuts, featured themes and an Ice Pro concept badge.
 - Five switchable module-menu layouts: Atlas-inspired split list/details, LeviLauncher-inspired compact rows, Flarial-inspired compact tiles, Blueberry-inspired category board, and the original Ice glass card grid. These are visual inspirations only; all code and resources are Ice-owned.

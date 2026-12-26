@@ -7,7 +7,7 @@ The `ice-cleanroom-android` app is built only from Ice-owned Android source and 
 ## Current implementation
 
 - Ice-owned landscape Activity, navigation rail and page system.
-- Dark navy glassmorphism home screen and Ice-owned visual design tokens.
+- Dark navy glassmorphism home screen with an original panoramic voxel landscape banner and Ice-owned visual design tokens.
 - Theme presets: Liquid Glass, Crimson, Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald and Netherite.
 - Searchable module catalogue with category filters and five visual menu layouts.
 - Local app preferences for haptics and keeping the screen awake.
