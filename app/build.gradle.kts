@@ -8,8 +8,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
-        versionName = "0.9.8-persistent-ui-settings"
+        versionCode = 21
+        versionName = "0.9.9-module-editor-touch-controls"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
