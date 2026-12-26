@@ -30,7 +30,21 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+      - name: Set up Rust for Android ARM64
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Rust native core
+        run: |
+          cargo install cargo-ndk --version 4.1.2 --locked
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          cargo ndk -t arm64-v8a -o app/src/main/jniLibs build --release --manifest-path native/ice_core/Cargo.toml
 
       - name: Set up Gradle 8.9
         uses: gradle/gradle-build-action@v3
@@ -46,6 +60,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.iceclient.app'"
           unzip -t "$APK"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_core.so"
 
       - name: Upload Ice clean-room APK
         uses: actions/upload-artifact@v4

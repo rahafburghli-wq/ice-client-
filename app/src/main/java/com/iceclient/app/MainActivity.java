@@ -58,6 +58,7 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_IMPORT_FILE = 4101;
     private static final int REQUEST_EXPORT_FILE = 4102;
     private static final long MAX_LIBRARY_FILE_BYTES = 512L * 1024L * 1024L;
+    private static final int MAX_ZIP_ENTRIES = 100_000;
     private static final String[] MODULE_LAYOUTS = {"Atlas", "LeviLauncher", "Flarial", "Blueberry", "Ice"};
     private static final String[] PAGES = {"HOME", "MODULES", "THEMES", "FILES", "SETTINGS", "ABOUT"};
 
@@ -800,28 +801,32 @@ public final class MainActivity extends Activity {
         startExport(files.get(0));
     }
 
-    private void handleImportResult(Uri uri) throws IOException {
+    private File handleImportResult(Uri uri, String category) throws IOException {
         String displayName = queryDisplayName(uri);
         String lowerName = displayName.toLowerCase(Locale.ROOT);
-        if (!isAllowedExtension(lowerName, pendingImportCategory)) {
+        if (!isAllowedExtension(lowerName, category)) {
             throw new IOException("That file type does not belong in this section. Selected: " + displayName);
         }
-        if (!isSafeZipArchive(uri)) {
-            throw new IOException("The selected file is not a valid ZIP-based Minecraft world, pack or LeviPack archive.");
-        }
-        File folder = libraryFolder(pendingImportCategory);
+        File folder = libraryFolder(category);
         if (!folder.exists() && !folder.mkdirs()) throw new IOException("Could not create the Ice library folder.");
         File destination = uniqueFile(folder, safeFileName(displayName));
-        try (InputStream input = getContentResolver().openInputStream(uri);
-             OutputStream output = new FileOutputStream(destination)) {
-            if (input == null) throw new IOException("Android could not open that file.");
-            copyWithLimit(input, output);
-        } catch (IOException error) {
-            destination.delete();
-            throw error;
+        File staged = File.createTempFile("ice-import-", ".pending", folder);
+        try {
+            try (InputStream input = getContentResolver().openInputStream(uri);
+                 OutputStream output = new FileOutputStream(staged)) {
+                if (input == null) throw new IOException("Android could not open that file.");
+                copyWithLimit(input, output);
+            }
+            if (!isSafeZipArchive(staged)) {
+                throw new IOException("The selected file is not a valid or safe ZIP-based Minecraft world, pack or LeviPack archive.");
+            }
+            if (!staged.renameTo(destination)) {
+                throw new IOException("The archive was checked, but Ice could not finish saving it.");
+            }
+            return destination;
+        } finally {
+            if (staged.exists()) staged.delete();
         }
-        Toast.makeText(this, "Saved to Ice Library: " + destination.getName(), Toast.LENGTH_LONG).show();
-        render();
     }
 
     private String queryDisplayName(Uri uri) {
@@ -844,19 +849,26 @@ public final class MainActivity extends Activity {
         return false;
     }
 
-    private boolean isSafeZipArchive(Uri uri) throws IOException {
+    private boolean isSafeZipArchive(File file) {
+        if (NativeCore.isAvailable()) {
+            return NativeCore.validateArchive(file, MAX_LIBRARY_FILE_BYTES, MAX_ZIP_ENTRIES);
+        }
+        return isSafeZipArchiveJava(file);
+    }
+
+    private boolean isSafeZipArchiveJava(File file) {
         int entries = 0;
         long expandedBytes = 0;
-        try (InputStream raw = getContentResolver().openInputStream(uri);
-             ZipInputStream zip = raw == null ? null : new ZipInputStream(raw)) {
-            if (zip == null) return false;
+        try (InputStream raw = new FileInputStream(file);
+             ZipInputStream zip = new ZipInputStream(raw)) {
             ZipEntry entry;
             byte[] buffer = new byte[8192];
             while ((entry = zip.getNextEntry()) != null) {
                 String name = entry.getName().replace('\\', '/');
                 if (name.startsWith("/") || name.equals("..") || name.startsWith("../")
-                        || name.contains("/../")) return false;
+                        || name.contains("/../") || name.contains(":")) return false;
                 entries++;
+                if (entries > MAX_ZIP_ENTRIES) return false;
                 int count;
                 while ((count = zip.read(buffer)) != -1) {
                     expandedBytes += count;
@@ -864,7 +876,7 @@ public final class MainActivity extends Activity {
                 }
                 zip.closeEntry();
             }
-        } catch (java.util.zip.ZipException error) {
+        } catch (IOException error) {
             return false;
         }
         return entries > 0;
@@ -971,11 +983,24 @@ public final class MainActivity extends Activity {
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (requestCode == REQUEST_IMPORT_FILE) {
-            try {
-                handleImportResult(uri);
-            } catch (IOException error) {
-                showFileError(error.getMessage() == null ? "Could not import that file." : error.getMessage());
-            }
+            final String category = pendingImportCategory;
+            Toast.makeText(this, "Checking archive in background…", Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                try {
+                    File imported = handleImportResult(uri, category);
+                    runOnUiThread(() -> {
+                        if (isFinishing()) return;
+                        Toast.makeText(this, "Saved to Ice Library: " + imported.getName(), Toast.LENGTH_LONG).show();
+                        render();
+                    });
+                } catch (IOException error) {
+                    runOnUiThread(() -> {
+                        if (!isFinishing()) {
+                            showFileError(error.getMessage() == null ? "Could not import that file." : error.getMessage());
+                        }
+                    });
+                }
+            }, "ice-import").start();
         } else if (requestCode == REQUEST_EXPORT_FILE) {
             File source = pendingExportFile;
             pendingExportFile = null;
@@ -999,8 +1024,10 @@ public final class MainActivity extends Activity {
         LinearLayout about = card();
         rowTitle(about, "PROJECT STATUS", "ANDROID ALPHA");
         addTo(about, label("Ice has its own app shell, design system, themes and module catalogue. It does not use LeviLauncher or Xelo source code.", 9, theme.muted, false), 0, dp(8), 0, dp(8));
+        rowTitle(about, "RUST NATIVE CORE", NativeCore.isAvailable() ? "ACTIVE · ARM64" : "JAVA FALLBACK");
+        addTo(about, label("Ice uses an ARM64 Rust library through JNI for bounded archive inspection. Large file imports are checked on a background thread so the launcher UI can remain responsive. Other ABIs use the Java fallback.", 9, theme.muted, false), 0, dp(7), 0, dp(8));
         rowTitle(about, "IN-APP BEDROCK RUNTIME", "NOT CONNECTED");
-        addTo(about, label("The native runtime loader and tested in-game bridge are still under development. No external Minecraft Activity or display-over-other-apps permission is used by this build.", 9, theme.muted, false), 0, dp(7), 0, 0);
+        addTo(about, label("The Rust core is not the Bedrock game engine and does not provide an in-game FPS boost yet. The version-specific runtime loader and tested in-game bridge are still under development. No external Minecraft Activity or display-over-other-apps permission is used by this build.", 9, theme.muted, false), 0, dp(7), 0, 0);
         add(about, 0, 0, 0, dp(7));
     }
 

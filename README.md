@@ -21,8 +21,15 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 - World archives: `.mcworld` or `.zip`.
 - Resource packs/add-ons: `.mcpack`, `.mcaddon` or `.zip`.
 - LeviPacks: `.levipack` archives.
-- Imported files are checked as ZIP archives, staged in Ice's private library and can be exported to a user-selected folder.
+- Imports are staged and checked on a background thread. ARM64 builds use Ice's Rust JNI core to validate ZIP headers, entry paths, entry counts and expanded-size limits; other ABIs retain the Java validator. Files remain in Ice's private library and can be exported to a user-selected folder.
 - Temporary cache can be cleared without deleting imported library files.
+
+## Rust native core
+
+- A Rust `cdylib` is compiled for Android `arm64-v8a` and called through a small JNI boundary.
+- The first native workload is bounded ZIP archive inspection for world, resource-pack and LeviPack imports.
+- Android screens and Android system APIs remain Java-based; this avoids a risky UI rewrite that would not automatically make the launcher faster.
+- This native helper is not the Bedrock runtime and does not claim an in-game FPS improvement. Native runtime/game workloads can be moved into Rust as they are implemented and benchmarked.
 
 ## Runtime and module status
 
