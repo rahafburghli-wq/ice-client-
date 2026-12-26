@@ -1363,7 +1363,9 @@ public final class MainActivity extends Activity {
             option.setOnClickListener(v -> {
                 haptic(v);
                 moduleLayout = layout;
-                prefs.edit().putString(KEY_MODULE_LAYOUT, moduleLayout).apply();
+                if (!prefs.edit().putString(KEY_MODULE_LAYOUT, moduleLayout).commit()) {
+                    Toast.makeText(this, "Could not save menu layout. Please try again.", Toast.LENGTH_SHORT).show();
+                }
                 selectedModuleId = "";
                 moduleVisibleLimit = MODULES_PAGE_SIZE;
                 renderPage();
@@ -1736,7 +1738,10 @@ public final class MainActivity extends Activity {
                 addTo(tile, select, 0, 0, 0, 0);
                 select.setOnClickListener(v -> {
                     haptic(v);
-                    prefs.edit().putString(KEY_THEME, name).apply();
+                    if (!prefs.edit().putString(KEY_THEME, name).commit()) {
+                        Toast.makeText(this, "Could not save theme. Please try again.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     theme = IceTheme.find(name);
                     render();
                 });
