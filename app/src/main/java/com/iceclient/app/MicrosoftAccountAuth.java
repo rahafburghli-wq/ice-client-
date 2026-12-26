@@ -30,7 +30,7 @@ import javax.net.ssl.HttpsURLConnection;
 public final class MicrosoftAccountAuth {
     private static final String AUTHORITY =
             "https://login.microsoftonline.com/consumers/oauth2/v2.0/";
-    private static final String SCOPES = "XboxLive.signin offline_access";
+    private static final String SCOPES = "xboxlive.signin xboxlive.offline_access";
     private static final String PREFS = "ice_microsoft_auth";
     private static final String KEY_CLIENT_ID = "client_id";
     private static final String KEY_REFRESH_ENCRYPTED = "refresh_token_encrypted";
