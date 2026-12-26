@@ -23,6 +23,7 @@ jobs:
       - name: Apply Ice runtime compatibility bridges
         run: |
           cp ci/overrides/MinecraftProcessRestarter.kt third_party/LeviLauncher-Android/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftProcessRestarter.kt
+          cp ci/overrides/LauncherApplication.kt third_party/LeviLauncher-Android/app/src/main/java/org/levimc/launcher/core/minecraft/Application.kt
           cp ci/overrides/DiscordPresence.java third_party/LeviLauncher-Android/app/src/main/java/org/levimc/launcher/core/discord/DiscordPresence.java
 
       - name: Set up Java 21
