@@ -100,6 +100,7 @@ public final class ExternalLeviPackCatalog {
         String packName = stripExtension(file.getName());
         String packDescription = "";
         boolean recognized = false;
+        boolean lipPackageDetected = false;
         int entryCount = 0;
 
         try (ZipFile zip = new ZipFile(file)) {
@@ -134,6 +135,30 @@ public final class ExternalLeviPackCatalog {
                     continue;
                 }
 
+                if ("lip.toml".equals(leaf)) {
+                    String toml = readText(zip, entry);
+                    if (toml != null && isLipPackageManifest(toml)) {
+                        recognized = true;
+                        lipPackageDetected = true;
+                        String id = tomlValue(toml, "", "id");
+                        String version = tomlValue(toml, "", "version");
+                        String name = tomlValue(toml, "info", "name");
+                        String description = tomlValue(toml, "info", "description");
+                        if (!name.isEmpty()) packName = name;
+                        String platform = toml.toLowerCase(Locale.ROOT).contains("android-arm64")
+                                ? "Android ARM64 variant declared" : "No Android ARM64 variant found in metadata";
+                        String side = toml.toLowerCase(Locale.ROOT).contains("side = \"client\"")
+                                ? "client-side package" : "client-side support not declared";
+                        packDescription = "lip.toml package detected"
+                                + (id.isEmpty() ? "" : "\nID: " + id)
+                                + (version.isEmpty() ? "" : "\nVersion: " + version)
+                                + (description.isEmpty() ? "" : "\n" + description)
+                                + "\n" + side + " · " + platform
+                                + "\nMetadata only; Ice's LIP dependency installer is not connected.";
+                    }
+                    continue;
+                }
+
                 if (!"manifest.json".equals(leaf)) continue;
                 JSONObject manifest = readJson(zip, entry);
                 if (manifest == null || !isLeviAndroidModManifest(manifest)) continue;
@@ -160,18 +185,16 @@ public final class ExternalLeviPackCatalog {
                     }
                 }
 
-                boolean libraryFound = false;
+                String nativeLibraryStatus = "Native entry path is not declared.";
                 if (!entryLibrary.isEmpty()) {
                     String libraryPath = normalizePath(folder.isEmpty()
                             ? entryLibrary : folder + "/" + entryLibrary);
-                    libraryFound = zip.getEntry(libraryPath) != null;
+                    nativeLibraryStatus = inspectNativeEntry(zip, libraryPath);
                 }
                 if (!"preload-native".equals(type)) {
                     details.append("\nUnsupported Android loader type for Ice: ").append(type);
-                } else if (!libraryFound) {
-                    details.append("\nNative entry file is missing from the archive.");
                 } else {
-                    details.append("\nNative library detected; not loaded by Ice.");
+                    details.append("\n").append(nativeLibraryStatus);
                 }
 
                 JSONObject schema = readJson(zip, zip.getEntry(folder.isEmpty()
@@ -191,7 +214,9 @@ public final class ExternalLeviPackCatalog {
         }
 
         String status;
-        if (!recognized) {
+        if (lipPackageDetected && modules.isEmpty()) {
+            status = "LIP PACKAGE DETECTED · INSTALLER NOT CONNECTED";
+        } else if (!recognized) {
             status = "UNSUPPORTED FORMAT · NO RECOGNIZED MOD MANIFEST";
             packDescription = "No Android mod manifest was found. This may be a resource/behavior pack, a package for another loader, or an unsupported LeviPack layout.";
         } else if (modules.isEmpty()) {
@@ -313,6 +338,70 @@ public final class ExternalLeviPackCatalog {
             if (!option.isEmpty()) options.add(option);
         }
         return options;
+    }
+
+    private static String inspectNativeEntry(ZipFile zip, String path) throws IOException {
+        ZipEntry entry = zip.getEntry(path);
+        if (entry == null || entry.isDirectory()) return "Native entry file is missing from the archive.";
+        byte[] header = new byte[20];
+        int total = 0;
+        try (InputStream input = zip.getInputStream(entry)) {
+            while (total < header.length) {
+                int read = input.read(header, total, header.length - total);
+                if (read < 0) break;
+                total += read;
+            }
+        }
+        if (total < 20 || header[0] != 0x7F || header[1] != 'E'
+                || header[2] != 'L' || header[3] != 'F') {
+            return "Native entry found, but it is not a valid ELF library.";
+        }
+        boolean is64Bit = header[4] == 2;
+        boolean littleEndian = header[5] == 1;
+        int machine = (header[18] & 0xFF) | ((header[19] & 0xFF) << 8);
+        if (!is64Bit || !littleEndian || machine != 183) {
+            return "Native entry is not a 64-bit Android ARM64 (AArch64) ELF library.";
+        }
+        return "Android ARM64 ELF verified; native code is not loaded by Ice.";
+    }
+
+    private static boolean isLipPackageManifest(String toml) {
+        String lower = toml.toLowerCase(Locale.ROOT);
+        return lower.contains("format") && lower.contains("id")
+                && lower.contains("[info]") && lower.contains("name");
+    }
+
+    private static String tomlValue(String toml, String section, String key) {
+        String currentSection = "";
+        for (String rawLine : toml.split("\\r?\\n")) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            if (line.startsWith("[") && line.endsWith("]")) {
+                currentSection = line.substring(1, line.length() - 1).trim();
+                continue;
+            }
+            int equals = line.indexOf('=');
+            if (equals < 0 || !line.substring(0, equals).trim().equals(key)
+                    || !currentSection.equals(section)) continue;
+            String value = line.substring(equals + 1).trim();
+            int comment = value.indexOf(" #");
+            if (comment >= 0) value = value.substring(0, comment).trim();
+            if (value.length() >= 2 && ((value.startsWith("\"") && value.endsWith("\""))
+                    || (value.startsWith("'") && value.endsWith("'")))) {
+                value = value.substring(1, value.length() - 1);
+            }
+            return value;
+        }
+        return "";
+    }
+
+    private static String readText(ZipFile zip, ZipEntry entry) throws IOException {
+        if (zip == null || entry == null || entry.isDirectory()) return null;
+        if (entry.getSize() > MAX_MANIFEST_BYTES) return null;
+        try (InputStream input = zip.getInputStream(entry)) {
+            byte[] bytes = readLimited(input, MAX_MANIFEST_BYTES);
+            return new String(bytes, StandardCharsets.UTF_8);
+        }
     }
 
     private static JSONObject readJson(ZipFile zip, ZipEntry entry) throws IOException {

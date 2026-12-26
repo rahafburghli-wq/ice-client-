@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
     private static final int MAX_ZIP_ENTRIES = 100_000;
     private static final int MODULES_PAGE_SIZE = 24;
     private static final String[] MODULE_LAYOUTS = {"Atlas", "LeviLauncher", "Flarial", "Blueberry", "Ice"};
-    private static final String[] PAGES = {"HOME", "MODULES", "ACCOUNTS", "THEMES", "FILES", "SETTINGS", "ABOUT"};
+    private static final String[] PAGES = {"HOME", "MODULES", "LEVI_MC", "ACCOUNTS", "THEMES", "FILES", "SETTINGS", "ABOUT"};
 
     private SharedPreferences prefs;
     private IceTheme theme;
@@ -289,6 +289,7 @@ public final class MainActivity extends Activity {
     private String navGlyph(String item) {
         switch (item) {
             case "MODULES": return "✣";
+            case "LEVI_MC": return "◆";
             case "ACCOUNTS": return "♙";
             case "THEMES": return "◉";
             case "SETTINGS": return "☷";
@@ -301,6 +302,7 @@ public final class MainActivity extends Activity {
     private String navTitle(String item) {
         switch (item) {
             case "MODULES": return "Modules";
+            case "LEVI_MC": return "LeviMC";
             case "ACCOUNTS": return "Accounts";
             case "THEMES": return "Themes";
             case "SETTINGS": return "Settings";
@@ -406,6 +408,7 @@ public final class MainActivity extends Activity {
         content.removeAllViews();
         switch (page) {
             case "MODULES": renderModules(); break;
+            case "LEVI_MC": renderLeviMc(); break;
             case "THEMES": renderThemes(); break;
             case "FILES": renderFiles(); break;
             case "ACCOUNTS": renderAccounts(); break;
@@ -415,65 +418,105 @@ public final class MainActivity extends Activity {
         }
     }
 
-        private void showIceInfoDialog(String eyebrow, String title, String message, String actionLabel) {
-        LinearLayout shell = new LinearLayout(this);
-        shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setPadding(dp(1), dp(1), dp(1), dp(1));
-        shell.setBackground(panel(theme.stroke, theme.stroke, 22));
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(22), dp(20), dp(22), dp(18));
-        card.setBackground(panel(theme.backgroundBottom, theme.stroke, 21));
-
-        LinearLayout brand = new LinearLayout(this);
-        brand.setOrientation(LinearLayout.HORIZONTAL);
-        brand.setGravity(Gravity.CENTER_VERTICAL);
-        TextView mark = label("❄", 23, theme.accent, true);
-        mark.setGravity(Gravity.CENTER);
-        mark.setBackground(panel(theme.surface, theme.stroke, 12));
-        brand.addView(mark, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        LinearLayout brandText = new LinearLayout(this);
-        brandText.setOrientation(LinearLayout.VERTICAL);
-        addTo(brandText, label("ICE CLIENT", 9, theme.accent, true), 0, 0, 0, dp(3));
-        addTo(brandText, label(eyebrow, 8, theme.muted, true), 0, 0, 0, 0);
-        LinearLayout.LayoutParams brandTextLp = new LinearLayout.LayoutParams(0, -2, 1f);
-        brandTextLp.leftMargin = dp(11);
-        brand.addView(brandText, brandTextLp);
-        addTo(card, brand, 0, 0, 0, dp(18));
-
-        View accentLine = new View(this);
-        accentLine.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{theme.accent, mixColor(theme.accent, theme.accentSoft, 0.45f), 0x00334455}));
-        addTo(card, accentLine, 0, 0, 0, dp(16));
-        addTo(card, label(title, 20, theme.text, true), 0, 0, 0, dp(8));
-        TextView copy = label(message, 11, theme.muted, false);
-        copy.setLineSpacing(dp(3), 1.04f);
-        addTo(card, copy, 0, 0, 0, dp(20));
-
-        TextView action = primaryAction(actionLabel);
-        action.setTextSize(10);
-        card.addView(action, new LinearLayout.LayoutParams(-1, dp(44)));
-        addTo(shell, card, 0, 0, 0, 0);
-
-        AlertDialog dialog = new AlertDialog.Builder(this).create();
-        dialog.setView(shell);
+    private void showIceInfoDialog(String eyebrow, String title, String message, String actionLabel) {
+        // Android's native dialog widgets avoid the cyan-only custom window that
+        // appeared on some Android 16 devices.
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(eyebrow + "\n\n" + message)
+                .setPositiveButton(actionLabel, (window, which) -> window.dismiss())
+                .create();
+        dialog.setOnShowListener(window -> {
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setDimAmount(0.68f);
+                int width = Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(520));
+                dialog.getWindow().setLayout(width, -2);
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(theme.accent);
+        });
         dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            dialog.getWindow().setDimAmount(0.68f);
-            int width = Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(520));
-            dialog.getWindow().setLayout(width, -2);
-        }
-        action.setOnClickListener(v -> dialog.dismiss());
     }
 
     private void showRuntimeNotice() {
-        showIceInfoDialog("LAUNCH · ENGINE IN DEVELOPMENT", "Why Play is a placeholder",
-                "The launcher screen is ready, but Ice does not yet contain its own working Bedrock session loader. The missing pieces are version validation, the native runtime loader, the in-game session bridge and startup/crash recovery.\n\n" +
-                "Minecraft detection: " + minecraftInstallDescription() + "\n\n" +
-                "Until those parts are implemented and tested, Play cannot start a game. Ice will not silently open the separate Minecraft app or bypass Minecraft ownership and sign-in checks.",
-                "UNDERSTOOD");
+        showIceInfoDialog("LAUNCH STATUS", "Minecraft is not installed",
+                "Install the official Minecraft Bedrock app from Google Play, then return here. Ice can open the official installed game. Running Minecraft inside Ice with its own version manager and in-game native mod loader is a separate runtime project and is not ready yet.",
+                "OK");
+    }
+
+    private void launchMinecraft() {
+        List<MinecraftAppLauncher.Installation> installed = MinecraftAppLauncher.findInstalled(this);
+        if (installed.isEmpty()) {
+            showIceInfoDialog("MINECRAFT NOT FOUND", "Install Minecraft Bedrock first",
+                    "Ice could not find the official Minecraft Bedrock or Preview app. Install a licensed copy from Google Play and open it once, then try Play again.",
+                    "OK");
+            return;
+        }
+        if (installed.size() == 1) {
+            launchMinecraftInstallation(installed.get(0));
+            return;
+        }
+        String[] choices = new String[installed.size()];
+        for (int i = 0; i < installed.size(); i++) {
+            MinecraftAppLauncher.Installation item = installed.get(i);
+            choices[i] = item.label + "  ·  " + item.versionName;
+        }
+        new AlertDialog.Builder(this).setTitle("Choose Minecraft")
+                .setItems(choices, (dialog, which) -> launchMinecraftInstallation(installed.get(which)))
+                .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss()).show();
+    }
+
+    private void launchMinecraftInstallation(MinecraftAppLauncher.Installation installation) {
+        try {
+            MinecraftAppLauncher.launch(this, installation);
+        } catch (Exception error) {
+            showIceInfoDialog("COULD NOT LAUNCH", "Minecraft did not open",
+                    error.getMessage() == null
+                            ? "Android could not start Minecraft. Check that it is installed and enabled."
+                            : error.getMessage(),
+                    "OK");
+        }
+    }
+
+    private void openLeviMcLink(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (RuntimeException error) {
+            showIceInfoDialog("LEVI MC LINK", "No browser available",
+                    "Android could not open this LeviMC link. Install or enable a browser and try again.", "OK");
+        }
+    }
+
+    private void renderLeviMc() {
+        pageTitle("LeviMC", "Explore the official LeviMC ecosystem and Android mod resources.");
+
+        LinearLayout intro = card();
+        rowTitle(intro, "LEVI MC", "OFFICIAL HUB");
+        addTo(intro, label("LeviMC is the home for LeviLauncher, LeviLamina and community packages. Browse the catalogue and guides here. Ice opens official pages in your browser; it does not silently install third-party native code.", 9, theme.muted, false), 0, dp(7), 0, dp(8));
+        TextView browse = smallAction("OPEN LEVIMC  ↗", true);
+        intro.addView(browse, new LinearLayout.LayoutParams(-1, dp(42)));
+        browse.setOnClickListener(v -> openLeviMcLink("https://levimc.org/"));
+        add(intro, 0, 0, 0, dp(8));
+
+        LinearLayout guideCard = card();
+        rowTitle(guideCard, "ANDROID LAUNCHER GUIDE", "DOCUMENTATION");
+        addTo(guideCard, label("Read how the Android launcher manages official Minecraft versions, accounts, game data and native mod loading.", 8, theme.muted, false), 0, dp(6), 0, dp(7));
+        TextView guide = smallAction("OPEN ANDROID GUIDE  ↗", true);
+        guideCard.addView(guide, new LinearLayout.LayoutParams(-1, dp(38)));
+        guide.setOnClickListener(v -> openLeviMcLink("https://levimc.org/LeviLauncher/?platform=android"));
+        add(guideCard, 0, 0, 0, dp(8));
+
+        LinearLayout mods = card();
+        rowTitle(mods, "ANDROID NATIVE MODS", "DEVELOPER GUIDE");
+        addTo(mods, label("Learn the Android ARM64 native-mod format, manifest and configuration schema. Imported LeviPacks are inspected in Modules → External; native mod execution is not connected yet.", 8, theme.muted, false), 0, dp(6), 0, dp(7));
+        TextView modGuide = smallAction("OPEN MOD DEVELOPMENT GUIDE  ↗", true);
+        mods.addView(modGuide, new LinearLayout.LayoutParams(-1, dp(38)));
+        modGuide.setOnClickListener(v -> openLeviMcLink("https://levimc.org/tutorials/develop/first-android-mod/"));
+        add(mods, 0, 0, 0, dp(8));
+
+        LinearLayout notice = card();
+        rowTitle(notice, "PACKAGE INSTALLATION", "NOT CONNECTED");
+        addTo(notice, label("Ice can import and inspect supported LeviPack archives, including their module names and config settings. The full lip-compatible installer, dependency resolver, Android ARM64 Preloader and in-game native loader are not part of this build. A listed pack is not installed or active.", 8, theme.muted, false), 0, dp(6), 0, 0);
+        add(notice, 0, 0, 0, dp(6));
     }
 
     private void showComingSoon(String feature) {
@@ -483,15 +526,10 @@ public final class MainActivity extends Activity {
     }
 
     private String minecraftInstallDescription() {
-        try {
-            PackageInfo info = getPackageManager().getPackageInfo("com.mojang.minecraftpe", 0);
-            String version = info.versionName == null || info.versionName.trim().isEmpty()
-                    ? "version name unavailable" : info.versionName;
-            long versionCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
-            return "Installed · " + version + " (" + versionCode + ")";
-        } catch (PackageManager.NameNotFoundException | RuntimeException missing) {
-            return "Minecraft Bedrock not detected";
-        }
+        List<MinecraftAppLauncher.Installation> installed = MinecraftAppLauncher.findInstalled(this);
+        if (installed.isEmpty()) return "Minecraft Bedrock not detected";
+        MinecraftAppLauncher.Installation game = installed.get(0);
+        return game.label + " · " + game.versionName + " (" + game.versionCode + ")";
     }
 
     private String appVersionName() {
@@ -581,8 +619,8 @@ public final class MainActivity extends Activity {
 
         ImageView block = new ImageView(this);
         try {
-            block.setImageDrawable(getPackageManager().getApplicationIcon("com.mojang.minecraftpe"));
-        } catch (PackageManager.NameNotFoundException notInstalled) {
+            block.setImageDrawable(getPackageManager().getApplicationIcon(MinecraftAppLauncher.findInstalled(this).get(0).packageName));
+        } catch (Exception notInstalled) {
             block.setImageResource(R.drawable.grass_block);
         }
         block.setContentDescription("Installed Minecraft Bedrock app icon");
@@ -596,14 +634,16 @@ public final class MainActivity extends Activity {
         gameInfo.setGravity(Gravity.CENTER_VERTICAL);
         addTo(gameInfo, label("Minecraft Bedrock", 14, theme.text, true), 0, 0, 0, dp(3));
         addTo(gameInfo, label(minecraftInstallDescription(), 8, theme.muted, false), 0, 0, 0, dp(5));
-        gameInfo.addView(label("●  Ice runtime not connected", 8, 0xFFFFC27A, true));
+        boolean minecraftAvailable = !MinecraftAppLauncher.findInstalled(this).isEmpty();
+        gameInfo.addView(label(minecraftAvailable ? "●  Ready to open Minecraft" : "●  Minecraft not installed",
+                8, minecraftAvailable ? 0xFF4BE08B : 0xFFFFC27A, true));
         installDetails.addView(gameInfo, new LinearLayout.LayoutParams(0, -2, 1f));
 
         TextView launch = primaryAction("Play   ▶");
         LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(dp(112), dp(54));
         launchLp.leftMargin = dp(7);
         installDetails.addView(launch, launchLp);
-        launch.setOnClickListener(v -> showRuntimeNotice());
+        launch.setOnClickListener(v -> launchMinecraft());
         installation.addView(installDetails);
 
         dashboard.addView(installation, new LinearLayout.LayoutParams(-1, dp(128)));
@@ -1200,7 +1240,9 @@ public final class MainActivity extends Activity {
                 || name.endsWith(".mcaddon") || name.endsWith(".zip");
         if ("behavior_packs".equals(category)) return name.endsWith(".mcpack")
                 || name.endsWith(".mcaddon") || name.endsWith(".zip");
-        if ("levipacks".equals(category)) return name.endsWith(".levipack");
+        if ("levipacks".equals(category)) return name.endsWith(".levipack")
+                || name.endsWith(".mcmod") || name.endsWith(".mcmodpack")
+                || name.endsWith(".zip");
         return false;
     }
 
@@ -2142,7 +2184,10 @@ public final class MainActivity extends Activity {
             if (!pack.description.isEmpty()) addTo(packCard, label(pack.description, 8, theme.muted, false), 0, 0, 0, dp(4));
             addTo(packCard, label(pack.status, 7, theme.accent, true), 0, 0, 0, dp(6));
             if (pack.modules.isEmpty()) {
-                addTo(packCard, label("No Android mod manifest was detected. This may be a resource/behavior pack, a Windows-only mod, or a LeviPack layout that Ice cannot identify yet.", 8, theme.muted, false), 0, 0, 0, 0);
+                String emptyPackMessage = pack.status.startsWith("LIP PACKAGE")
+                        ? "This is a recognized LIP package. Ice can read its metadata, but dependency resolution, installation and runtime loading are not connected."
+                        : "No Android mod manifest was detected. This may be a resource/behavior pack, a Windows-only mod, or a LeviPack layout that Ice cannot identify yet.";
+                addTo(packCard, label(emptyPackMessage, 8, theme.muted, false), 0, 0, 0, 0);
             } else {
                 for (ExternalLeviPackCatalog.Module module : pack.modules) {
                     boolean moduleMatches = moduleQuery.isEmpty() || packMatches
@@ -2482,6 +2527,7 @@ public final class MainActivity extends Activity {
     private String pageGlyph(String title) {
         String value = title == null ? "" : title.toLowerCase(Locale.ROOT);
         if (value.contains("module")) return "✣";
+        if (value.contains("levimc")) return "◆";
         if (value.contains("theme")) return "◉";
         if (value.contains("file") || value.contains("library")) return "▣";
         if (value.contains("account")) return "♙";

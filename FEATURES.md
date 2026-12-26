@@ -104,6 +104,11 @@ The Android shell now preserves its header/navigation hierarchy during normal pa
 
 ## LeviPack and LeviMC integration
 
+- ★ Open the user's official installed Minecraft Bedrock/Preview app from Home (separate-app launch, not an embedded Ice runtime).
+- ★ LeviMC hub page links to the official catalogue, Android launcher guide and Android native-mod tutorial.
+- Inspect .levipack, .mcmod, .mcmodpack and ZIP archives without executing content; recognize Android Preloader manifests/config schemas, validate ARM64 ELF entry headers and read basic lip.toml package metadata.
+- Full lip-compatible dependency resolution/install, instance-specific file placement, Android Preloader integration and in-process mod loading remain future work.
+
 - Import Android ARM64 .levipack, .mcmod, .zip, and .so native mods into the selected Minecraft instance.
 - Validate each archive before installation and reject path traversal or missing native entries.
 - Show installed native mods and load enabled mods through the Android Preloader at game start.

@@ -6,7 +6,8 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 
 - Landscape-first dark navy neon/glass dashboard based on the Ice Client reference layout.
 - Larger left navigation buttons with 43dp touch height.
-- Hero landscape banner, a single Minecraft installation Play button and Android/device status footer.
+- Hero landscape banner, a Play button that opens an already-installed official Minecraft Bedrock or Preview app, and Android/device status footer.
+- LeviMC page with links to the official catalogue, Android launcher guide and Android native-mod tutorial.
 - Quick Tools and Featured Themes are kept off Home; all themes remain in Theme Studio.
 - Five selectable module-menu layouts and twenty persistent themes.
 - All secondary pages share a theme-aware hero banner, glass-panel card system and accent styling with Home.
@@ -29,6 +30,7 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 - Behavior packs: `.mcpack`, `.mcaddon` or `.zip`.
 - LeviPacks: `.levipack` archives.
 - Each staged file has its own Export and confirmed Delete actions.
+- LeviPack import accepts .levipack, .mcmod, .mcmodpack and ZIP archives. The inspector recognizes Android Preloader manifests, reads config schemas, checks Android ARM64 ELF entry headers and recognizes basic lip.toml package metadata. It never executes an imported library.
 - Imports are staged and checked on a background thread. ARM64 builds use Ice's Rust JNI core to validate ZIP headers, entry paths, entry counts and expanded-size limits; other ABIs retain the Java validator. Files remain in Ice's private library and can be exported to a user-selected folder.
 - Temporary cache can be cleared without deleting imported library files.
 
@@ -41,7 +43,7 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 
 ## Runtime and module status
 
-The imported files are stored by Ice; they are not yet installed into Minecraft's private data. Importing a world/pack into the Ice library is not the same as activating it in Bedrock. Direct Minecraft data access and exporting a live world require the version-specific in-app Bedrock runtime/file bridge, which is not implemented yet. The launch button does not open the separate Minecraft app and the app does not request display-over-other-apps permission.
+The imported files are stored by Ice; they are not yet installed into Minecraft's private data. Importing a world/pack into the Ice library is not the same as activating it in Bedrock. Direct Minecraft data access and exporting a live world require the version-specific in-app Bedrock runtime/file bridge, which is not implemented yet. The Play button opens the official installed Minecraft Bedrock/Preview app as a separate Android application. It does not run Minecraft inside Ice and does not attach Ice modules to the game. Ice does not request display-over-other-apps permission.
 
 Navigation now reuses the existing app shell and only redraws the selected page; profile and module-layout changes also avoid rebuilding the whole launcher. Theme changes intentionally rebuild the shell so colors update everywhere. The module catalogue is still a roadmap inventory. Bedrock-dependent modules remain unavailable until connected to a tested Ice runtime.
 

@@ -47,7 +47,10 @@ public class ExternalLeviPackCatalogTest {
             put(zip, "my_mod/config/config.schema.json", schema.toString());
             put(zip, "my_mod/config/config.json", config.toString());
             zip.putNextEntry(new ZipEntry("my_mod/libmy_mod.so"));
-            zip.write(new byte[]{0, 1, 2, 3});
+            zip.write(new byte[]{
+                    0x7F, 'E', 'L', 'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, (byte) 0xB7, 0
+            });
             zip.closeEntry();
         }
         file.deleteOnExit();
@@ -88,10 +91,31 @@ public class ExternalLeviPackCatalogTest {
         assertTrue(pack.hasIceManifest);
         assertEquals("My Android Mod", pack.modules.get(0).name);
         assertTrue(pack.status.contains("1 MOD"));
-        assertTrue(pack.modules.get(0).description.contains("Native library detected"));
+        assertTrue(pack.modules.get(0).description.contains("Android ARM64 ELF verified"));
         assertEquals(3, findSetting(pack.modules.get(0), "zoom").defaultValue);
         assertTrue(findSetting(pack.modules.get(0), "enabled").defaultChecked);
         assertEquals("Hello Ice", findSetting(pack.modules.get(0), "message").defaultText);
+    }
+
+    @Test
+    public void recognizesLipPackageManifestWithoutClaimingInstallation() throws Exception {
+        File file = File.createTempFile("ice-lip-package", ".levipack");
+        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(file))) {
+            put(zip, "lip.toml",
+                    "format = 4\\n" +
+                    "id = \"github.com/example/android-mod\"\\n" +
+                    "version = \"1.2.3\"\\n" +
+                    "[info]\\n" +
+                    "name = \"Example Android Mod\"\\n" +
+                    "description = \"Test package\"\\n" +
+                    "side = \"client\"\\n" +
+                    "platform = \"android-arm64\"\\n");
+        }
+        file.deleteOnExit();
+        ExternalLeviPackCatalog.Pack pack = ExternalLeviPackCatalog.inspect(file);
+        assertEquals("Example Android Mod", pack.name);
+        assertTrue(pack.status.contains("LIP PACKAGE DETECTED"));
+        assertTrue(pack.description.contains("Android ARM64 variant declared"));
     }
 
     @Test
