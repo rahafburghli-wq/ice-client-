@@ -800,7 +800,18 @@ public final class MainActivity extends Activity {
     }
 
     private String safeFileName(String name) {
-        String safe = name.replaceAll("[\\\\/:*?\\"<>|\\p{Cntrl}]", "_").trim();
+        StringBuilder cleaned = new StringBuilder();
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '/' || c == '\\\\' || c == ':' || c == '*' || c == '?'
+                    || c == '"' || c == '<' || c == '>' || c == '|'
+                    || Character.isISOControl(c)) {
+                cleaned.append('_');
+            } else {
+                cleaned.append(c);
+            }
+        }
+        String safe = cleaned.toString().trim();
         while (safe.startsWith(".")) safe = safe.substring(1);
         if (safe.isEmpty()) safe = "imported-file";
         return safe.length() > 120 ? safe.substring(safe.length() - 120) : safe;
