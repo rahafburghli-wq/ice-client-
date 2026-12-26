@@ -499,7 +499,7 @@ public final class MainActivity extends Activity {
         themeTiles.setOrientation(LinearLayout.HORIZONTAL);
         String[] featured = {"Liquid Glass", "Crimson", "Poly Frost", "Ice", "Glacier",
                 "Ruby", "Sapphire", "Emerald", "Netherite", "Aurora", "Ender",
-                "Nether", "Sakura", "Abyss", "Amethyst", "Desert", "Cyber"};
+                "Nether", "Sakura", "Abyss", "Amethyst", "Desert", "Cyber", "Galaxy"};
         int[] themeImages = {
                 R.drawable.theme_liquid_glass, R.drawable.theme_crimson,
                 R.drawable.theme_poly_frost, R.drawable.theme_ice,
@@ -1332,7 +1332,7 @@ public final class MainActivity extends Activity {
     }
 
     private void renderThemes() {
-        pageTitle("Theme studio", "17 themes. Every choice updates the whole Ice interface and is saved automatically.");
+        pageTitle("Theme studio", "18 themes. Every choice updates the whole Ice interface and is saved automatically.");
         String[][] descriptions = {
             {"Poly Frost", "Violet frost and graphite."},
             {"Ice", "Arctic cyan and midnight blue."},
@@ -1350,7 +1350,8 @@ public final class MainActivity extends Activity {
             {"Abyss", "Deep ocean navy with bioluminescent cyan."},
             {"Amethyst", "Crystal cave violet with lavender highlights."},
             {"Desert", "Warm sandstone, amber and sunset gold."},
-            {"Cyber", "Futuristic midnight blue and electric neon cyan."}
+            {"Cyber", "Futuristic midnight blue and electric neon cyan."},
+            {"Galaxy", "Deep-space navy, nebula violet and starlight."}
         };
         int columns = 2;
         for (int i = 0; i < descriptions.length; i += columns) {
@@ -1414,6 +1415,7 @@ public final class MainActivity extends Activity {
             case "Amethyst": return "◆";
             case "Desert": return "☼";
             case "Cyber": return "▦";
+            case "Galaxy": return "✧";
             case "Crimson": return "♦";
             case "Ruby": return "◆";
             case "Sapphire": return "✦";

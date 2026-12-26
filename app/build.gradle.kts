@@ -8,8 +8,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.6.0-seventeen-themes-alpha"
+        versionCode = 8
+        versionName = "0.6.1-galaxy-theme-alpha"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
