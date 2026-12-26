@@ -102,7 +102,7 @@ public final class ExternalLeviPackCatalog {
                 ZipEntry entry = entries.nextElement();
                 if (++entryCount > MAX_ENTRIES) throw new IOException("LeviPack contains too many archive entries.");
                 if (entry.isDirectory()) continue;
-                String path = entry.getName().replace('\\\\', '/');
+                String path = entry.getName().replace((char) 92, '/');
                 String leaf = path.substring(path.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
                 if (!"ice-manifest.json".equals(leaf) && !"manifest.json".equals(leaf)) continue;
                 long size = entry.getSize();
