@@ -12,6 +12,11 @@ android {
         versionName = "0.9.16-launcher-mode"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
+    packaging {
+        resources {
+            excludes += "META-INF/DEPENDENCIES"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
