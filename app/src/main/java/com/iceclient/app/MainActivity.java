@@ -3,6 +3,10 @@ package com.iceclient.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.widget.Toast;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -25,6 +29,18 @@ import android.widget.Switch;
 import android.widget.TextView;
 import java.util.List;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * Ice-owned landscape client shell. The Bedrock runtime is intentionally
@@ -37,6 +53,11 @@ public final class MainActivity extends Activity {
     private static final String KEY_HAPTICS = "ui_haptics";
     private static final String KEY_KEEP_AWAKE = "keep_awake";
     private static final String KEY_MODULE_LAYOUT = "module_layout";
+    private static final String KEY_LOCAL_ACCOUNTS = "local_accounts";
+    private static final String KEY_ACTIVE_ACCOUNT = "active_local_account";
+    private static final int REQUEST_IMPORT_FILE = 4101;
+    private static final int REQUEST_EXPORT_FILE = 4102;
+    private static final long MAX_LIBRARY_FILE_BYTES = 512L * 1024L * 1024L;
     private static final String[] MODULE_LAYOUTS = {"Atlas", "LeviLauncher", "Flarial", "Blueberry", "Ice"};
     private static final String[] PAGES = {"HOME", "MODULES", "THEMES", "FILES", "SETTINGS", "ABOUT"};
 
@@ -49,6 +70,8 @@ public final class MainActivity extends Activity {
     private String moduleLayout = "Ice";
     private String selectedModuleId = "";
     private TextView moduleCountLabel;
+    private String pendingImportCategory = "worlds";
+    private File pendingExportFile;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,6 +95,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean isKnownPage(String value) {
+        if ("ACCOUNTS".equals(value)) return true;
         for (String item : PAGES) if (item.equals(value)) return true;
         return false;
     }
@@ -96,7 +120,7 @@ public final class MainActivity extends Activity {
         shell.setPadding(dp(10), dp(8), dp(10), dp(8));
         frame.addView(shell, new FrameLayout.LayoutParams(-1, -1));
 
-        shell.addView(buildNavigationRail(), new LinearLayout.LayoutParams(dp(70), -1));
+        shell.addView(buildNavigationRail(), new LinearLayout.LayoutParams(dp(106), -1));
         View divider = new View(this);
         divider.setBackgroundColor(theme.stroke);
         LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(dp(1), -1);
@@ -107,7 +131,7 @@ public final class MainActivity extends Activity {
         main.setOrientation(LinearLayout.VERTICAL);
         shell.addView(main, new LinearLayout.LayoutParams(0, -1, 1f));
 
-        main.addView(buildHeader(), new LinearLayout.LayoutParams(-1, dp(42)));
+        main.addView(buildHeader(), new LinearLayout.LayoutParams(-1, dp(48)));
 
         ScrollView scroller = new ScrollView(this);
         scroller.setFillViewport(false);
@@ -157,19 +181,25 @@ public final class MainActivity extends Activity {
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        rail.setPadding(dp(3), dp(5), dp(3), dp(5));
+        rail.setPadding(dp(5), dp(6), dp(5), dp(6));
         rail.setBackground(panel(theme.surface, theme.stroke, 19));
 
-        TextView logo = label("❄", 22, theme.accent, true);
+        TextView logo = label("❄", 25, theme.accent, true);
         logo.setGravity(Gravity.CENTER);
-        logo.setBackground(panel(theme.accentSoft, theme.stroke, 13));
-        rail.addView(logo, new LinearLayout.LayoutParams(dp(36), dp(34)));
+        logo.setBackground(panel(theme.accentSoft, theme.stroke, 14));
+        rail.addView(logo, new LinearLayout.LayoutParams(dp(46), dp(44)));
 
-        TextView brand = label("ICE CLIENT", 7, theme.text, true);
+        TextView brand = label("ICE CLIENT", 8, theme.text, true);
         brand.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, dp(16));
+        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, dp(23));
         brandLp.topMargin = dp(2);
         rail.addView(brand, brandLp);
+
+        View split = new View(this);
+        split.setBackgroundColor(theme.stroke);
+        LinearLayout.LayoutParams splitLp = new LinearLayout.LayoutParams(-1, dp(1));
+        splitLp.setMargins(dp(5), dp(4), dp(5), dp(5));
+        rail.addView(split, splitLp);
 
         ScrollView navScroll = new ScrollView(this);
         navScroll.setFillViewport(false);
@@ -177,15 +207,16 @@ public final class MainActivity extends Activity {
         LinearLayout navItems = new LinearLayout(this);
         navItems.setOrientation(LinearLayout.VERTICAL);
         for (String item : PAGES) {
-            TextView nav = label(navLabel(item), 7,
+            TextView nav = label(navLabel(item), 10,
                     item.equals(page) ? theme.backgroundBottom : theme.muted, true);
-            nav.setGravity(Gravity.CENTER);
-            nav.setPadding(dp(1), 0, dp(1), 0);
+            nav.setGravity(Gravity.CENTER_VERTICAL);
+            nav.setPadding(dp(9), 0, dp(4), 0);
+            nav.setMinHeight(dp(43));
             nav.setBackground(item.equals(page)
-                    ? panel(theme.accent, theme.accent, 9)
-                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 9));
-            LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(24));
-            navLp.topMargin = dp(3);
+                    ? panel(theme.accent, theme.accent, 10)
+                    : panel(Color.TRANSPARENT, Color.TRANSPARENT, 10));
+            LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(-1, dp(43));
+            navLp.topMargin = dp(4);
             navItems.addView(nav, navLp);
             nav.setOnClickListener(v -> {
                 haptic(v);
@@ -197,20 +228,21 @@ public final class MainActivity extends Activity {
         navScroll.addView(navItems, new ScrollView.LayoutParams(-1, -2));
         rail.addView(navScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView device = label("ANDROID\nARM64", 6, theme.muted, true);
-        device.setGravity(Gravity.CENTER);
-        rail.addView(device, new LinearLayout.LayoutParams(-1, dp(22)));
+        TextView version = label("v0.4\nICE", 7, theme.muted, true);
+        version.setGravity(Gravity.CENTER);
+        version.setBackground(panel(theme.raisedSurface, theme.stroke, 9));
+        rail.addView(version, new LinearLayout.LayoutParams(-1, dp(34)));
         return rail;
     }
 
         private String navLabel(String item) {
         switch (item) {
-            case "MODULES": return "MODULES";
-            case "THEMES": return "THEMES";
-            case "FILES": return "FILES";
-            case "SETTINGS": return "SETTINGS";
-            case "ABOUT": return "ABOUT";
-            default: return "HOME";
+            case "MODULES": return "✣   Modules";
+            case "THEMES": return "◉   Themes";
+            case "SETTINGS": return "☷   Settings";
+            case "FILES": return "▣   Files";
+            case "ABOUT": return "ⓘ   About";
+            default: return "⌂   Home";
         }
     }
 
@@ -219,43 +251,66 @@ public final class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        LinearLayout titleBlock = new LinearLayout(this);
-        titleBlock.setOrientation(LinearLayout.VERTICAL);
-        String title;
-        String subtitle;
-        switch (page) {
-            case "MODULES": title = "Module library"; subtitle = "Choose your menu style • " + moduleLayout; break;
-            case "THEMES": title = "Theme studio"; subtitle = "Make every screen yours"; break;
-            case "FILES": title = "Your library"; subtitle = "Worlds, packs and local files"; break;
-            case "SETTINGS": title = "Settings"; subtitle = "App preferences and runtime status"; break;
-            case "ABOUT": title = "About Ice"; subtitle = "Built independently for Bedrock"; break;
-            default: title = "Ice Client"; subtitle = "The next generation Bedrock experience"; break;
-        }
-        titleBlock.addView(label(title, 16, theme.text, true));
-        titleBlock.addView(label(subtitle, 7, theme.muted, false));
-        row.addView(titleBlock, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView logo = label("❄", 22, theme.accent, true);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(panel(theme.accentSoft, theme.stroke, 11));
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        logoLp.rightMargin = dp(8);
+        row.addView(logo, logoLp);
 
-        TextView pro = label("♛ PRO", 8, theme.accent, true);
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        brand.addView(label("Ice Client", 16, theme.text, true));
+        brand.addView(label("Play. Optimize. Enjoy.", 8, theme.muted, false));
+        row.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView pro = label("♛  Pro", 9, theme.accent, true);
         pro.setGravity(Gravity.CENTER);
-        pro.setPadding(dp(8), dp(6), dp(8), dp(6));
-        pro.setBackground(panel(theme.accentSoft, theme.stroke, 18));
-        row.addView(pro);
+        pro.setPadding(dp(9), dp(7), dp(9), dp(7));
+        pro.setBackground(panel(theme.accentSoft, theme.stroke, 15));
+        addHeaderButton(row, pro, 0);
         pro.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("Ice Pro")
                 .setMessage("VIP cosmetics are planned for a future release: exclusive themes, profile badges and visual effects. Membership is not active in this alpha, and all core gameplay features are intended to remain free.")
                 .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
 
-        TextView notifications = label("♧", 16, theme.text, true);
-        notifications.setGravity(Gravity.CENTER);
-        notifications.setBackground(panel(theme.surface, theme.stroke, 12));
-        LinearLayout.LayoutParams notificationLp = new LinearLayout.LayoutParams(dp(30), dp(29));
-        notificationLp.leftMargin = dp(5);
-        row.addView(notifications, notificationLp);
+        TextView notifications = headerIcon("♧");
+        addHeaderButton(row, notifications, dp(5));
         notifications.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("Notifications")
                 .setMessage("You're all caught up. Ice update notices will appear here in a future release.")
                 .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
+
+        TextView settings = headerIcon("⚙");
+        addHeaderButton(row, settings, dp(5));
+        settings.setOnClickListener(v -> changePage("SETTINGS"));
+
+        TextView minimize = headerIcon("—");
+        addHeaderButton(row, minimize, dp(5));
+        minimize.setOnClickListener(v -> moveTaskToBack(true));
+
+        TextView close = headerIcon("×");
+        addHeaderButton(row, close, dp(4));
+        close.setOnClickListener(v -> finish());
         return row;
+    }
+
+    private TextView headerIcon(String value) {
+        TextView icon = label(value, 16, theme.text, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(panel(theme.surface, theme.stroke, 10));
+        return icon;
+    }
+
+    private void addHeaderButton(LinearLayout parent, View button, int leftMargin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(36));
+        if (button instanceof TextView && ((TextView) button).getText().toString().contains("Pro")) {
+            lp.width = -2;
+        } else {
+            lp.width = dp(36);
+        }
+        lp.leftMargin = leftMargin;
+        parent.addView(button, lp);
     }
 
         private void renderPage() {
@@ -264,13 +319,14 @@ public final class MainActivity extends Activity {
             case "MODULES": renderModules(); break;
             case "THEMES": renderThemes(); break;
             case "FILES": renderFiles(); break;
+            case "ACCOUNTS": renderAccounts(); break;
             case "SETTINGS": renderSettings(); break;
             case "ABOUT": renderAbout(); break;
             default: renderHome(); break;
         }
     }
 
-    private void showRuntimeNotice() {
+        private void showRuntimeNotice() {
         new AlertDialog.Builder(this)
                 .setTitle("In-app runtime not ready")
                 .setMessage("Ice is being built to host the Bedrock runtime inside Ice Client. This alpha does not contain the native game loader yet, so an Ice session cannot start. Ice will not open the separate Minecraft app, and it does not request Android's display-over-other-apps permission.")
@@ -288,7 +344,7 @@ public final class MainActivity extends Activity {
         FrameLayout hero = new FrameLayout(this);
         GradientDrawable heroOutline = new GradientDrawable();
         heroOutline.setColor(0xFF0B1424);
-        heroOutline.setCornerRadius(dp(18));
+        heroOutline.setCornerRadius(dp(17));
         heroOutline.setStroke(dp(1), theme.stroke);
         hero.setBackground(heroOutline);
         hero.setClipToOutline(true);
@@ -296,123 +352,121 @@ public final class MainActivity extends Activity {
         ImageView heroImage = new ImageView(this);
         heroImage.setImageResource(R.drawable.ice_hero);
         heroImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        GradientDrawable imageOutline = new GradientDrawable();
-        imageOutline.setColor(0xFF0B1424);
-        imageOutline.setCornerRadius(dp(18));
-        heroImage.setBackground(imageOutline);
-        heroImage.setClipToOutline(true);
         hero.addView(heroImage, new FrameLayout.LayoutParams(-1, -1));
 
         View scrim = new View(this);
         GradientDrawable scrimGradient = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xF20A1423, 0xB80A1423, 0x240A1423});
-        scrimGradient.setCornerRadius(dp(18));
+                new int[]{0xF5091425, 0xD4091425, 0x30091425});
+        scrimGradient.setCornerRadius(dp(17));
         scrim.setBackground(scrimGradient);
         hero.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout heroContent = new LinearLayout(this);
         heroContent.setOrientation(LinearLayout.VERTICAL);
-        heroContent.setPadding(dp(13), dp(10), dp(10), dp(9));
-        addTo(heroContent, label("❄  ICE CLIENT  /  BEDROCK", 8, theme.accent, true), 0, 0, 0, dp(5));
-        addTo(heroContent, label("Your world.\nYour way.", 21, theme.text, true), 0, 0, 0, dp(4));
-        TextView heroCopy = label("A new home for your Minecraft experience.", 8, theme.muted, false);
-        heroCopy.setMaxLines(2);
-        addTo(heroContent, heroCopy, 0, 0, 0, dp(7));
-
-        LinearLayout heroActions = new LinearLayout(this);
-        heroActions.setOrientation(LinearLayout.HORIZONTAL);
-        TextView modulesAction = smallAction("OPEN MODULES", true);
-        TextView themesAction = smallAction("EXPLORE THEMES", true);
-        heroActions.addView(modulesAction);
-        LinearLayout.LayoutParams themesLp = new LinearLayout.LayoutParams(-2, -2);
-        themesLp.leftMargin = dp(5);
-        heroActions.addView(themesAction, themesLp);
-        addTo(heroContent, heroActions, 0, 0, 0, 0);
-        modulesAction.setOnClickListener(v -> changePage("MODULES"));
-        themesAction.setOnClickListener(v -> changePage("THEMES"));
+        heroContent.setPadding(dp(13), dp(9), dp(10), dp(8));
+        addTo(heroContent, label("WELCOME TO ICE CLIENT!", 16, theme.text, true), 0, 0, 0, dp(3));
+        addTo(heroContent, label("The ultimate Minecraft launcher for Android.", 9, theme.text, false), 0, 0, 0, dp(2));
+        addTo(heroContent, label("Fast. Powerful. Customizable.", 9, theme.muted, false), 0, 0, 0, dp(6));
+        TextView playNow = smallAction("PLAY NOW   ▶", true);
+        addTo(heroContent, playNow, 0, 0, 0, 0);
+        playNow.setOnClickListener(v -> showRuntimeNotice());
         hero.addView(heroContent, new FrameLayout.LayoutParams(-1, -1));
-
-        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, dp(124));
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, dp(116));
         heroLp.bottomMargin = dp(8);
         content.addView(hero, heroLp);
 
+        LinearLayout dashboard = new LinearLayout(this);
+        dashboard.setOrientation(LinearLayout.HORIZONTAL);
+
         LinearLayout installation = card();
-        rowTitle(installation, "YOUR INSTALLATION", "IN-APP SESSION");
-        LinearLayout installRow = new LinearLayout(this);
-        installRow.setOrientation(LinearLayout.HORIZONTAL);
-        installRow.setGravity(Gravity.CENTER_VERTICAL);
+        rowTitle(installation, "⬡  YOUR INSTALLATIONS", "MANAGE ALL  ›");
+        TextView manageAll = (TextView) ((LinearLayout) installation.getChildAt(0)).getChildAt(1);
+        manageAll.setOnClickListener(v -> changePage("FILES"));
 
-        LinearLayout installInfo = new LinearLayout(this);
-        installInfo.setOrientation(LinearLayout.VERTICAL);
-        addTo(installInfo, label("Minecraft Bedrock", 12, theme.text, true), 0, 0, 0, dp(2));
-        addTo(installInfo, label("Bedrock runtime", 8, theme.muted, false), 0, 0, 0, dp(4));
-        TextView engineStatus = label("●  ENGINE NOT CONNECTED", 7, 0xFFFFC27A, true);
-        engineStatus.setPadding(dp(7), dp(5), dp(7), dp(5));
-        engineStatus.setBackground(panel(0x332C2117, 0x66FFC27A, 8));
-        installInfo.addView(engineStatus);
-        installRow.addView(installInfo, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout installDetails = new LinearLayout(this);
+        installDetails.setOrientation(LinearLayout.HORIZONTAL);
+        installDetails.setGravity(Gravity.CENTER_VERTICAL);
+        TextView block = label("▦", 30, theme.accent, true);
+        block.setGravity(Gravity.CENTER);
+        block.setBackground(panel(theme.accentSoft, theme.stroke, 12));
+        LinearLayout.LayoutParams blockLp = new LinearLayout.LayoutParams(dp(58), dp(58));
+        blockLp.rightMargin = dp(9);
+        installDetails.addView(block, blockLp);
 
-        TextView launchAction = smallAction("LAUNCH ICE SESSION", true);
-        LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-2, -2);
-        launchLp.leftMargin = dp(6);
-        installRow.addView(launchAction, launchLp);
-        launchAction.setOnClickListener(v -> showRuntimeNotice());
-        installation.addView(installRow);
-        add(installation, 0, 0, 0, dp(9));
+        LinearLayout gameInfo = new LinearLayout(this);
+        gameInfo.setOrientation(LinearLayout.VERTICAL);
+        addTo(gameInfo, label("Minecraft Bedrock", 12, theme.text, true), 0, 0, 0, dp(2));
+        addTo(gameInfo, label("In-app session", 8, theme.muted, false), 0, 0, 0, dp(5));
+        TextView status = label("●  Ice runtime not connected", 7, 0xFFFFC27A, true);
+        gameInfo.addView(status);
+        installDetails.addView(gameInfo, new LinearLayout.LayoutParams(0, -2, 1f));
+        installation.addView(installDetails);
 
-        add(label("QUICK TOOLS", 8, theme.accent, true), 0, 0, 0, dp(4));
-        HorizontalScrollView quickScroll = new HorizontalScrollView(this);
-        quickScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout quickTools = new LinearLayout(this);
-        quickTools.setOrientation(LinearLayout.HORIZONTAL);
-        String[][] quick = {
-                {"＋  ADD ACCOUNT", "Microsoft sign-in"},
-                {"↧  IMPORT WORLD", "World library"},
-                {"↥  EXPORT WORLD", "Share a backup"},
-                {"⌫  CLEAR CACHE", "Free local space"}
-        };
-        for (String[] tool : quick) {
-            LinearLayout tile = card();
-            tile.setPadding(dp(8), dp(7), dp(8), dp(7));
-            tile.addView(label(tool[0], 7, theme.text, true));
-            tile.addView(label(tool[1], 6, theme.muted, false));
-            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(dp(104), dp(48));
-            tileLp.rightMargin = dp(5);
-            quickTools.addView(tile, tileLp);
-            tile.setOnClickListener(v -> showComingSoon(tool[0].replace("＋  ", "")
-                    .replace("↧  ", "").replace("↥  ", "").replace("⌫  ", "")));
-        }
-        quickScroll.addView(quickTools, new HorizontalScrollView.LayoutParams(-2, -2));
-        add(quickScroll, 0, 0, 0, dp(9));
+        TextView launch = smallAction("LAUNCH ICE SESSION   ▶", true);
+        LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(37));
+        launchLp.topMargin = dp(8);
+        installation.addView(launch, launchLp);
+        launch.setOnClickListener(v -> showRuntimeNotice());
+
+        LinearLayout.LayoutParams installLp = new LinearLayout.LayoutParams(0, -2, 1.45f);
+        installLp.rightMargin = dp(7);
+        dashboard.addView(installation, installLp);
+
+        LinearLayout quickPanel = card();
+        rowTitle(quickPanel, "ϟ  QUICK TOOLS", "4 ACTIONS");
+        LinearLayout quickRowOne = new LinearLayout(this);
+        quickRowOne.setOrientation(LinearLayout.HORIZONTAL);
+        quickRowOne.addView(quickTool("♙", "Add Account", () -> changePage("ACCOUNTS")),
+                new LinearLayout.LayoutParams(0, dp(52), 1f));
+        LinearLayout.LayoutParams q2lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        q2lp.leftMargin = dp(5);
+        quickRowOne.addView(quickTool("▣", "Import World", () -> beginImport("worlds")), q2lp);
+        quickPanel.addView(quickRowOne);
+        LinearLayout quickRowTwo = new LinearLayout(this);
+        quickRowTwo.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams qRowLp = new LinearLayout.LayoutParams(-1, dp(52));
+        qRowLp.topMargin = dp(5);
+        quickRowTwo.addView(quickTool("⇧", "Export World", () -> exportLatest("worlds")),
+                new LinearLayout.LayoutParams(0, dp(52), 1f));
+        LinearLayout.LayoutParams q4lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        q4lp.leftMargin = dp(5);
+        quickRowTwo.addView(quickTool("⌫", "Clear Cache", this::confirmClearCache), q4lp);
+        quickPanel.addView(quickRowTwo, qRowLp);
+        dashboard.addView(quickPanel, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams dashLp = new LinearLayout.LayoutParams(-1, -2);
+        dashLp.bottomMargin = dp(8);
+        content.addView(dashboard, dashLp);
 
         LinearLayout themeHeading = new LinearLayout(this);
         themeHeading.setOrientation(LinearLayout.HORIZONTAL);
         themeHeading.setGravity(Gravity.CENTER_VERTICAL);
-        themeHeading.addView(label("FEATURED THEMES", 8, theme.accent, true),
+        themeHeading.addView(label("◉  FEATURED THEMES", 10, theme.text, true),
                 new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView viewAll = label("VIEW ALL  →", 7, theme.muted, true);
+        TextView viewAll = label("VIEW ALL  ›", 8, theme.muted, true);
         themeHeading.addView(viewAll);
+        viewAll.setPadding(dp(8), dp(5), dp(8), dp(5));
+        viewAll.setBackground(panel(theme.surface, theme.stroke, 12));
         viewAll.setOnClickListener(v -> changePage("THEMES"));
-        add(themeHeading, 0, 0, 0, dp(4));
+        add(themeHeading, 0, 0, 0, dp(5));
 
         HorizontalScrollView themeScroll = new HorizontalScrollView(this);
         themeScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout themeTiles = new LinearLayout(this);
         themeTiles.setOrientation(LinearLayout.HORIZONTAL);
-        String[] featured = {"Liquid Glass", "Ice", "Crimson"};
+        String[] featured = {"Liquid Glass", "Crimson", "Poly Frost", "Ice", "Glacier",
+                "Ruby", "Sapphire", "Emerald", "Netherite"};
         for (String themeName : featured) {
             IceTheme choice = IceTheme.find(themeName);
             LinearLayout tile = card();
-            tile.setPadding(dp(9), dp(7), dp(9), dp(7));
-            TextView swatch = new TextView(this);
-            swatch.setText("●  " + themeName.toUpperCase(Locale.ROOT));
-            swatch.setTextSize(7);
-            swatch.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            swatch.setTextColor(choice.accent);
-            tile.addView(swatch);
-            tile.addView(label("APPLY THEME", 6, theme.muted, false));
-            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(dp(112), dp(42));
+            tile.setPadding(dp(7), dp(6), dp(7), dp(6));
+            View swatch = new View(this);
+            swatch.setBackground(panel(choice.accent, choice.stroke, 8));
+            tile.addView(swatch, new LinearLayout.LayoutParams(-1, dp(24)));
+            TextView themeLabel = label(themeName, 7, theme.text, true);
+            themeLabel.setGravity(Gravity.CENTER);
+            addTo(tile, themeLabel, 0, dp(3), 0, 0);
+            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(dp(82), dp(54));
             tileLp.rightMargin = dp(5);
             themeTiles.addView(tile, tileLp);
             tile.setOnClickListener(v -> {
@@ -422,17 +476,44 @@ public final class MainActivity extends Activity {
             });
         }
         themeScroll.addView(themeTiles, new HorizontalScrollView.LayoutParams(-2, -2));
-        add(themeScroll, 0, 0, 0, dp(8));
+        add(themeScroll, 0, 0, 0, dp(7));
 
-        LinearLayout statusRow = new LinearLayout(this);
-        statusRow.setOrientation(LinearLayout.HORIZONTAL);
-        addCompactStat(statusRow, "PLATFORM", "ANDROID");
-        addCompactStat(statusRow, "ARCHITECTURE", "ARM64");
-        addCompactStat(statusRow, "GAME ENGINE", "PENDING");
-        add(statusRow, 0, 0, 0, dp(8));
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setPadding(dp(9), dp(7), dp(9), dp(7));
+        footer.setBackground(panel(theme.surface, theme.stroke, 12));
+        TextView ready = label("●  LAUNCHER READY", 7, theme.accent, true);
+        footer.addView(ready, new LinearLayout.LayoutParams(0, -2, 1f));
+        footer.addView(label("ANDROID " + Build.VERSION.RELEASE + "  •  "
+                + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0].toUpperCase(Locale.ROOT) : "DEVICE"),
+                7, theme.muted, true));
+        add(footer, 0, 0, 0, dp(5));
     }
 
-    private void addCompactStat(LinearLayout row, String title, String value) {
+    private View quickTool(String icon, String title, Runnable action) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.HORIZONTAL);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(7), dp(5), dp(5), dp(5));
+        tile.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
+        TextView glyph = label(icon, 18, theme.accent, true);
+        glyph.setGravity(Gravity.CENTER);
+        tile.addView(glyph, new LinearLayout.LayoutParams(dp(27), -1));
+        TextView words = label(title, 8, theme.text, true);
+        words.setGravity(Gravity.CENTER_VERTICAL);
+        words.setMaxLines(2);
+        tile.addView(words, new LinearLayout.LayoutParams(0, -1, 1f));
+        tile.setClickable(true);
+        tile.setFocusable(true);
+        tile.setOnClickListener(v -> {
+            haptic(v);
+            action.run();
+        });
+        return tile;
+    }
+
+        private void addCompactStat(LinearLayout row, String title, String value) {
         LinearLayout stat = new LinearLayout(this);
         stat.setOrientation(LinearLayout.VERTICAL);
         stat.setPadding(dp(9), dp(7), dp(9), dp(7));
@@ -450,25 +531,376 @@ public final class MainActivity extends Activity {
     }
 
         private void renderFiles() {
-        pageTitle("Files & Library", "A home for your worlds, packs and client backups.");
-        LinearLayout library = card();
-        rowTitle(library, "WORLD LIBRARY", "COMING SOON");
-        addTo(library, label("Import, organize and export Bedrock worlds from one place. The file-provider workflow is not connected in this alpha yet.", 9, theme.muted, false), 0, dp(7), 0, dp(9));
-        TextView importWorld = smallAction("IMPORT WORLD", true);
-        addTo(library, importWorld, 0, 0, 0, dp(5));
-        importWorld.setOnClickListener(v -> showComingSoon("World import"));
+        pageTitle("Files & Library", "Import your worlds, resource packs and LeviPacks into the Ice library.");
+        add(label("FILES ARE STORED PRIVATELY IN ICE. EXPORT THEM TO DOWNLOADS OR ANOTHER FOLDER WHEN YOU NEED THEM.", 7, theme.muted, true),
+                0, 0, 0, dp(7));
+        renderFileCategory("worlds", "WORLD BACKUPS",
+                "Import .mcworld or .zip world backups. Export saved backups from this list.");
+        renderFileCategory("resource_packs", "RESOURCE PACKS",
+                "Import .mcpack, .mcaddon or .zip resource packs here.");
+        renderFileCategory("levipacks", "LEVILACKS",
+                "Import .levipack bundles here. Ice stores them as files; it does not execute or install their contents yet.");
 
-        LinearLayout packs = card();
-        rowTitle(packs, "RESOURCE PACKS", "LIBRARY");
-        addTo(packs, label("Keep your resource packs and client presets organized here. Pack import and export will be added after the file layer is ready.", 9, theme.muted, false), 0, dp(7), 0, dp(9));
-        TextView packAction = smallAction("OPEN PACK LIBRARY", true);
-        addTo(packs, packAction, 0, 0, 0, 0);
-        packAction.setOnClickListener(v -> showComingSoon("Pack library"));
-        add(library, 0, 0, 0, dp(7));
-        add(packs, 0, 0, 0, dp(7));
+        LinearLayout note = card();
+        rowTitle(note, "HOW PACKS GET INTO MINECRAFT", "RUNTIME PENDING");
+        addTo(note, label("These imports are safely staged in the Ice library first. Installing them directly into Minecraft's private data and exporting worlds from a live Minecraft save need the in-app Bedrock file/runtime bridge, which is not connected yet. For now, use Export to save a staged file, then open that file with Minecraft manually.", 8, theme.muted, false), 0, dp(6), 0, 0);
+        add(note, 0, 0, 0, dp(7));
     }
 
-    private void renderAbout() {
+    private void renderFileCategory(String folder, String heading, String description) {
+        LinearLayout section = card();
+        List<File> files = libraryFiles(folder);
+        rowTitle(section, heading, files.size() + " FILES");
+        addTo(section, label(description, 8, theme.muted, false), 0, dp(5), 0, dp(7));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        TextView importButton = smallAction("＋  IMPORT", true);
+        TextView exportButton = smallAction("EXPORT LATEST", true);
+        actions.addView(importButton, new LinearLayout.LayoutParams(0, dp(36), 1f));
+        LinearLayout.LayoutParams exportLp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+        exportLp.leftMargin = dp(6);
+        actions.addView(exportButton, exportLp);
+        section.addView(actions);
+        importButton.setOnClickListener(v -> beginImport(folder));
+        exportButton.setOnClickListener(v -> exportLatest(folder));
+
+        if (files.isEmpty()) {
+            addTo(section, label("Nothing imported yet.", 8, theme.muted, false), 0, dp(7), 0, 0);
+        } else {
+            for (File file : files) {
+                LinearLayout item = new LinearLayout(this);
+                item.setOrientation(LinearLayout.HORIZONTAL);
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                item.setPadding(dp(7), dp(5), dp(5), dp(5));
+                item.setBackground(panel(theme.raisedSurface, theme.stroke, 9));
+                LinearLayout words = new LinearLayout(this);
+                words.setOrientation(LinearLayout.VERTICAL);
+                TextView name = label(file.getName(), 8, theme.text, true);
+                name.setMaxLines(1);
+                name.setSingleLine(true);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+                words.addView(name);
+                words.addView(label(formatBytes(file.length()), 7, theme.muted, false));
+                item.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+                TextView save = smallAction("EXPORT", true);
+                LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(dp(66), dp(31));
+                saveLp.leftMargin = dp(6);
+                item.addView(save, saveLp);
+                save.setOnClickListener(v -> startExport(file));
+                LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+                itemLp.topMargin = dp(5);
+                section.addView(item, itemLp);
+            }
+        }
+        add(section, 0, 0, 0, dp(7));
+    }
+
+    private void renderAccounts() {
+        pageTitle("Accounts", "Manage the profiles shown in Ice Client.");
+        LinearLayout microsoft = card();
+        rowTitle(microsoft, "MICROSOFT / XBOX", "NOT CONNECTED");
+        addTo(microsoft, label("Minecraft online authentication requires Microsoft's official sign-in and Xbox services. No password fields are collected by Ice.", 9, theme.muted, false), 0, dp(7), 0, dp(8));
+        TextView connect = smallAction("CONNECT MICROSOFT ACCOUNT", true);
+        addTo(microsoft, connect, 0, 0, 0, 0);
+        connect.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Microsoft sign-in setup")
+                .setMessage("The secure Microsoft OAuth and Xbox Live flow is not connected yet. It requires an Ice-owned public client registration and redirect configuration. This button will use Microsoft's sign-in page when configured; Ice will never ask you to type your Microsoft password into an Ice form.")
+                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
+        add(microsoft, 0, 0, 0, dp(7));
+
+        LinearLayout local = card();
+        Set<String> accounts = new HashSet<>(prefs.getStringSet(KEY_LOCAL_ACCOUNTS, new HashSet<>()));
+        String active = prefs.getString(KEY_ACTIVE_ACCOUNT, "");
+        rowTitle(local, "LOCAL PROFILES", accounts.size() + " SAVED");
+        addTo(local, label("Local profiles are display/profile presets only. They do not sign in to Microsoft or unlock online play.", 9, theme.muted, false), 0, dp(6), 0, dp(8));
+        TextView addProfile = smallAction("＋  ADD LOCAL PROFILE", true);
+        addTo(local, addProfile, 0, 0, 0, dp(5));
+        addProfile.setOnClickListener(v -> showAddLocalProfile());
+
+        if (accounts.isEmpty()) {
+            addTo(local, label("No local profiles yet.", 8, theme.muted, false), 0, dp(5), 0, 0);
+        } else {
+            for (String account : accounts) {
+                LinearLayout line = new LinearLayout(this);
+                line.setOrientation(LinearLayout.HORIZONTAL);
+                line.setGravity(Gravity.CENTER_VERTICAL);
+                line.setPadding(dp(8), dp(7), dp(8), dp(7));
+                line.setBackground(panel(theme.raisedSurface, theme.stroke, 9));
+                TextView name = label((account.equals(active) ? "●  " : "○  ") + account, 9,
+                        account.equals(active) ? theme.accent : theme.text, true);
+                line.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+                TextView select = smallAction(account.equals(active) ? "ACTIVE" : "SELECT", true);
+                LinearLayout.LayoutParams selectLp = new LinearLayout.LayoutParams(dp(70), dp(30));
+                line.addView(select, selectLp);
+                select.setOnClickListener(v -> {
+                    prefs.edit().putString(KEY_ACTIVE_ACCOUNT, account).apply();
+                    render();
+                });
+                LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(-1, -2);
+                lineLp.topMargin = dp(5);
+                local.addView(line, lineLp);
+            }
+        }
+        add(local, 0, 0, 0, dp(7));
+    }
+
+    private void showAddLocalProfile() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Profile name");
+        input.setTextColor(theme.text);
+        input.setHintTextColor(theme.muted);
+        input.setPadding(dp(10), dp(8), dp(10), dp(8));
+        input.setBackground(panel(theme.raisedSurface, theme.stroke, 9));
+        LinearLayout wrapper = new LinearLayout(this);
+        wrapper.setPadding(dp(18), dp(8), dp(18), 0);
+        wrapper.addView(input, new LinearLayout.LayoutParams(-1, dp(42)));
+        new AlertDialog.Builder(this)
+                .setTitle("Add local profile")
+                .setMessage("This creates an Ice profile label, not a Microsoft login.")
+                .setView(wrapper)
+                .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss())
+                .setPositiveButton("ADD", (dialog, which) -> {
+                    String value = input.getText() == null ? "" : input.getText().toString().trim();
+                    if (value.isEmpty()) {
+                        Toast.makeText(this, "Enter a profile name.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Set<String> accounts = new HashSet<>(prefs.getStringSet(KEY_LOCAL_ACCOUNTS, new HashSet<>()));
+                    accounts.add(value);
+                    prefs.edit().putStringSet(KEY_LOCAL_ACCOUNTS, accounts)
+                            .putString(KEY_ACTIVE_ACCOUNT, value).apply();
+                    render();
+                }).show();
+    }
+
+    private void beginImport(String category) {
+        pendingImportCategory = category;
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("*/*");
+        picker.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "application/octet-stream", "application/zip", "application/x-zip-compressed", "*/*"
+        });
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(picker, REQUEST_IMPORT_FILE);
+        } catch (RuntimeException error) {
+            showFileError("No Android file picker is available on this device.");
+        }
+    }
+
+    private void startExport(File file) {
+        if (file == null || !file.isFile()) {
+            showFileError("That file is no longer in the Ice library.");
+            return;
+        }
+        pendingExportFile = file;
+        Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        save.addCategory(Intent.CATEGORY_OPENABLE);
+        save.setType("application/octet-stream");
+        save.putExtra(Intent.EXTRA_TITLE, file.getName());
+        save.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            startActivityForResult(save, REQUEST_EXPORT_FILE);
+        } catch (RuntimeException error) {
+            showFileError("No Android save picker is available on this device.");
+        }
+    }
+
+    private void exportLatest(String category) {
+        List<File> files = libraryFiles(category);
+        if (files.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Nothing to export")
+                    .setMessage("Import a file into this section first. Ice can export files that are stored in its library.")
+                    .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
+            if (!"FILES".equals(page)) changePage("FILES");
+            return;
+        }
+        startExport(files.get(0));
+    }
+
+    private void handleImportResult(Uri uri) throws IOException {
+        String displayName = queryDisplayName(uri);
+        String lowerName = displayName.toLowerCase(Locale.ROOT);
+        if (!isAllowedExtension(lowerName, pendingImportCategory)) {
+            throw new IOException("That file type does not belong in this section. Selected: " + displayName);
+        }
+        if (!isSafeZipArchive(uri)) {
+            throw new IOException("The selected file is not a valid ZIP-based Minecraft world, pack or LeviPack archive.");
+        }
+        File folder = libraryFolder(pendingImportCategory);
+        if (!folder.exists() && !folder.mkdirs()) throw new IOException("Could not create the Ice library folder.");
+        File destination = uniqueFile(folder, safeFileName(displayName));
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             OutputStream output = new FileOutputStream(destination)) {
+            if (input == null) throw new IOException("Android could not open that file.");
+            copyWithLimit(input, output);
+        } catch (IOException error) {
+            destination.delete();
+            throw error;
+        }
+        Toast.makeText(this, "Saved to Ice Library: " + destination.getName(), Toast.LENGTH_LONG).show();
+        render();
+    }
+
+    private String queryDisplayName(Uri uri) {
+        String result = "imported-file";
+        try (android.database.Cursor cursor = getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) result = cursor.getString(index);
+            }
+        } catch (RuntimeException ignored) {}
+        return result == null || result.trim().isEmpty() ? "imported-file" : result;
+    }
+
+    private boolean isAllowedExtension(String name, String category) {
+        if ("worlds".equals(category)) return name.endsWith(".mcworld") || name.endsWith(".zip");
+        if ("resource_packs".equals(category)) return name.endsWith(".mcpack")
+                || name.endsWith(".mcaddon") || name.endsWith(".zip");
+        if ("levipacks".equals(category)) return name.endsWith(".levipack");
+        return false;
+    }
+
+    private boolean isSafeZipArchive(Uri uri) throws IOException {
+        int entries = 0;
+        try (InputStream raw = getContentResolver().openInputStream(uri);
+             ZipInputStream zip = raw == null ? null : new ZipInputStream(raw)) {
+            if (zip == null) return false;
+            ZipEntry entry;
+            byte[] buffer = new byte[8192];
+            while ((entry = zip.getNextEntry()) != null) {
+                String name = entry.getName().replace('\\', '/');
+                if (name.startsWith("/") || name.equals("..") || name.startsWith("../")
+                        || name.contains("/../")) return false;
+                entries++;
+                while (zip.read(buffer) != -1) {}
+                zip.closeEntry();
+            }
+        } catch (java.util.zip.ZipException error) {
+            return false;
+        }
+        return entries > 0;
+    }
+
+    private void copyWithLimit(InputStream input, OutputStream output) throws IOException {
+        byte[] buffer = new byte[16384];
+        long total = 0;
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            total += count;
+            if (total > MAX_LIBRARY_FILE_BYTES) throw new IOException("Files over 512 MB are not supported in this alpha.");
+            output.write(buffer, 0, count);
+        }
+        output.flush();
+    }
+
+    private String safeFileName(String name) {
+        String safe = name.replaceAll("[\\\\/:*?\\"<>|\\p{Cntrl}]", "_").trim();
+        while (safe.startsWith(".")) safe = safe.substring(1);
+        if (safe.isEmpty()) safe = "imported-file";
+        return safe.length() > 120 ? safe.substring(safe.length() - 120) : safe;
+    }
+
+    private File uniqueFile(File folder, String name) {
+        File target = new File(folder, name);
+        if (!target.exists()) return target;
+        String base = name;
+        String extension = "";
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) {
+            base = name.substring(0, dot);
+            extension = name.substring(dot);
+        }
+        int index = 2;
+        do {
+            target = new File(folder, base + " (" + index++ + ")" + extension);
+        } while (target.exists());
+        return target;
+    }
+
+    private File libraryFolder(String category) {
+        String folder = "worlds".equals(category) ? "worlds"
+                : "resource_packs".equals(category) ? "resource_packs" : "levipacks";
+        return new File(new File(getFilesDir(), "ice_library"), folder);
+    }
+
+    private List<File> libraryFiles(String category) {
+        File folder = libraryFolder(category);
+        if (!folder.exists()) folder.mkdirs();
+        File[] entries = folder.listFiles(File::isFile);
+        List<File> result = new ArrayList<>();
+        if (entries != null) result.addAll(Arrays.asList(entries));
+        result.sort((a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        return result;
+    }
+
+    private String formatBytes(long size) {
+        if (size < 1024) return size + " B";
+        if (size < 1024L * 1024L) return String.format(Locale.ROOT, "%.1f KB", size / 1024.0);
+        return String.format(Locale.ROOT, "%.1f MB", size / (1024.0 * 1024.0));
+    }
+
+    private void confirmClearCache() {
+        new AlertDialog.Builder(this)
+                .setTitle("Clear Ice cache?")
+                .setMessage("This clears temporary cache files only. Imported worlds, resource packs and LeviPacks in your Ice Library will be kept.")
+                .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss())
+                .setPositiveButton("CLEAR", (dialog, which) -> {
+                    deleteContents(getCacheDir());
+                    Toast.makeText(this, "Ice cache cleared.", Toast.LENGTH_SHORT).show();
+                }).show();
+    }
+
+    private void deleteContents(File folder) {
+        File[] children = folder.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (child.isDirectory()) deleteContents(child);
+            child.delete();
+        }
+    }
+
+    private void showFileError(String message) {
+        new AlertDialog.Builder(this).setTitle("File operation failed")
+                .setMessage(message)
+                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (requestCode == REQUEST_IMPORT_FILE) {
+            try {
+                handleImportResult(uri);
+            } catch (IOException error) {
+                showFileError(error.getMessage() == null ? "Could not import that file." : error.getMessage());
+            }
+        } else if (requestCode == REQUEST_EXPORT_FILE) {
+            File source = pendingExportFile;
+            pendingExportFile = null;
+            if (source == null || !source.isFile()) {
+                showFileError("The source file is no longer available.");
+                return;
+            }
+            try (InputStream input = new FileInputStream(source);
+                 OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
+                if (output == null) throw new IOException("Android could not create the destination file.");
+                copyWithLimit(input, output);
+                Toast.makeText(this, "Exported " + source.getName(), Toast.LENGTH_LONG).show();
+            } catch (IOException error) {
+                showFileError(error.getMessage() == null ? "Could not export that file." : error.getMessage());
+            }
+        }
+    }
+
+        private void renderAbout() {
         pageTitle("Made from zero.", "Ice is an original Android-first Bedrock client project.");
         LinearLayout about = card();
         rowTitle(about, "PROJECT STATUS", "ANDROID ALPHA");

@@ -1,24 +1,31 @@
 # Ice Client — Clean-Room Android
 
-Ice is an original Android-first Minecraft Bedrock client project. The `ice-cleanroom-android` branch uses Ice-owned Android source and does not clone or inherit LeviLauncher or Xelo Client code.
+Ice is an original Android-first Minecraft Bedrock client project. The `ice-cleanroom-android` branch uses Ice-owned source and does not clone or inherit LeviLauncher or Xelo Client code.
 
-## Current app shell
+## Launcher
 
-- Landscape-first, dark navy glassmorphism launcher with icy accents and an original panoramic voxel landscape banner.
-- Navigation for Home, Modules, Themes, Files, Settings and About.
-- Home screen with an in-app session status card, quick-tool shortcuts, featured themes and an Ice Pro concept badge.
-- Five switchable module-menu layouts: Atlas-inspired split list/details, LeviLauncher-inspired compact rows, Flarial-inspired compact tiles, Blueberry-inspired category board, and the original Ice glass card grid. These are visual inspirations only; all code and resources are Ice-owned.
-- Nine persistent themes: Liquid Glass, Crimson, Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald and Netherite.
-- Local app preferences for haptics and keep-awake.
+- Landscape-first dark navy neon/glass dashboard based on the Ice Client reference layout.
+- Larger left navigation buttons with 43dp touch height.
+- Hero landscape banner, installation panel and 2×2 Quick Tools card.
+- Featured theme tiles and Android/device status footer.
+- Five selectable module-menu layouts and nine persistent themes.
 
-## Launch and runtime status
+## Accounts
 
-The home screen is designed around an **in-app Bedrock session**. This alpha intentionally does not open the standalone Minecraft app through an Android launch intent and does not request `SYSTEM_ALERT_WINDOW` / display-over-other-apps permission.
+- Local Ice profile labels can be added and selected. They do not authenticate with Microsoft.
+- Microsoft/Xbox authentication is not connected yet. The app does not collect Microsoft passwords; a secure public OAuth/Xbox flow must be configured before that button can sign in.
 
-The in-app native Bedrock runtime loader, session handoff, rendering host and tested module bridge are **not implemented yet**. The Launch Ice Session control reports that limitation instead of pretending to start a game. The independent runtime must be completed and tested against the target Bedrock version before the control can become functional.
+## Files and imports
 
-## Honest module status
+- Android Storage Access Framework import and export pickers.
+- World archives: `.mcworld` or `.zip`.
+- Resource packs/add-ons: `.mcpack`, `.mcaddon` or `.zip`.
+- LeviPacks: `.levipack` archives.
+- Imported files are checked as ZIP archives, staged in Ice's private library and can be exported to a user-selected folder.
+- Temporary cache can be cleared without deleting imported library files.
 
-The catalogue is the planned feature inventory, not proof of game integration. Bedrock-dependent entries remain marked as requiring the Ice game engine. No module toggle is represented as working until its implementation is connected and tested in a real world.
+## Runtime and module status
 
-See [CLEAN_ROOM_ARCHITECTURE.md](CLEAN_ROOM_ARCHITECTURE.md) and [FEATURES.md](FEATURES.md).
+The imported files are stored by Ice; they are not yet installed into Minecraft's private data. Importing a world/pack into the Ice library is not the same as activating it in Bedrock. Direct Minecraft data access and exporting a live world require the version-specific in-app Bedrock runtime/file bridge, which is not implemented yet. The launch button does not open the separate Minecraft app and the app does not request display-over-other-apps permission.
+
+The module catalogue is still a roadmap inventory. Bedrock-dependent modules remain unavailable until connected to a tested Ice runtime.
