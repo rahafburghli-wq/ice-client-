@@ -731,17 +731,18 @@ public final class MainActivity extends Activity {
     }
 
     private void renderAccounts() {
-        pageTitle("Accounts", "Connect your Microsoft account using Microsoft's own sign-in page.");
+        pageTitle("Accounts", "Sign in with Microsoft to connect your Xbox account to Ice.");
         LinearLayout microsoft = card();
         boolean connected = MicrosoftAccountAuth.isConnected(this);
-        rowTitle(microsoft, "MICROSOFT / XBOX", connected ? "MICROSOFT CONNECTED" : "NOT CONNECTED");
+        rowTitle(microsoft, "MICROSOFT / XBOX", connected ? "CONNECTED" : "NOT CONNECTED");
+
         if (connected) {
-            addTo(microsoft, label("Microsoft sign-in was completed. Ice has encrypted the refresh token with Android Keystore. Xbox gamer profile and Minecraft session validation are the next integration step.", 9, theme.muted, false), 0, dp(7), 0, dp(8));
-            TextView disconnect = smallAction("DISCONNECT MICROSOFT ACCOUNT", false);
+            addTo(microsoft, label("Your Microsoft authorization is saved securely on this device. Xbox profile and Minecraft game-session validation are the next integration step.", 9, theme.muted, false), 0, dp(8), 0, dp(9));
+            TextView disconnect = smallAction("DISCONNECT ACCOUNT", false);
             addTo(microsoft, disconnect, 0, 0, 0, 0);
             disconnect.setOnClickListener(v -> new AlertDialog.Builder(this)
                     .setTitle("Disconnect Microsoft account?")
-                    .setMessage("Ice will erase the encrypted Microsoft refresh token and saved app ID from this device.")
+                    .setMessage("Ice will erase the encrypted Microsoft refresh token from this device.")
                     .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss())
                     .setPositiveButton("DISCONNECT", (dialog, which) -> {
                         cancelMicrosoftSignIn();
@@ -750,37 +751,24 @@ public final class MainActivity extends Activity {
                         renderPage();
                     }).show());
         } else {
-            addTo(microsoft, label("Use an Ice-owned Microsoft app registration. Paste its Application (client) ID below. This is a public ID, not a password or client secret. Sign-in opens Microsoft's verification page; Ice never asks for your Microsoft password.", 9, theme.muted, false), 0, dp(7), 0, dp(7));
-            EditText clientIdInput = new EditText(this);
-            clientIdInput.setSingleLine(true);
-            clientIdInput.setTextSize(10);
-            clientIdInput.setTextColor(theme.text);
-            clientIdInput.setHintTextColor(theme.muted);
-            clientIdInput.setHint("Application (client) ID");
-            clientIdInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
-            clientIdInput.setPadding(dp(10), 0, dp(10), 0);
-            clientIdInput.setText(MicrosoftAccountAuth.getClientId(this));
-            clientIdInput.setBackground(panel(theme.raisedSurface, theme.stroke, 9));
-            addTo(microsoft, clientIdInput, 0, 0, 0, dp(7));
+            addTo(microsoft, label("Connect using Microsoft's secure device-code sign-in. Ice will show a code; open Microsoft's website, enter that code and sign in there. Your Microsoft password is never entered into Ice.", 9, theme.muted, false), 0, dp(8), 0, dp(10));
 
-            TextView connect = smallAction("SIGN IN WITH MICROSOFT", true);
-            addTo(microsoft, connect, 0, 0, 0, dp(5));
+            TextView connect = primaryAction("SIGN IN WITH MICROSOFT   ↗");
+            connect.setTextSize(11);
+            addTo(microsoft, connect, 0, 0, 0, dp(7));
             connect.setOnClickListener(v -> {
-                String clientId = clientIdInput.getText() == null ? "" : clientIdInput.getText().toString().trim();
+                String clientId = MicrosoftAccountAuth.getClientId(this);
                 if (!isValidMicrosoftClientId(clientId)) {
-                    new AlertDialog.Builder(this)
-                            .setTitle("Microsoft app ID required")
-                            .setMessage("Create an app registration for Ice and paste its Application (client) ID. Use the setup instructions below.")
-                            .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
+                    showMicrosoftClientIdSetup();
                     return;
                 }
-                MicrosoftAccountAuth.saveClientId(this, clientId);
                 startMicrosoftSignIn(clientId);
             });
 
-            TextView help = smallAction("HOW TO SET UP MICROSOFT LOGIN", false);
-            addTo(microsoft, help, 0, 0, 0, 0);
-            help.setOnClickListener(v -> showMicrosoftRegistrationHelp());
+            TextView setup = smallAction("ONE-TIME APP SETUP", false);
+            addTo(microsoft, setup, 0, 0, 0, 0);
+            setup.setOnClickListener(v -> showMicrosoftClientIdSetup());
+            addTo(microsoft, label("You only need the Ice app ID once. After setup, normal sign-in is just one tap.", 8, theme.muted, false), 0, dp(6), 0, 0);
         }
         add(microsoft, 0, 0, 0, dp(7));
 
@@ -819,13 +807,61 @@ public final class MainActivity extends Activity {
         }
         add(local, 0, 0, 0, dp(7));
     }
-
     private boolean isValidMicrosoftClientId(String value) {
         try {
             return UUID.fromString(value).toString().equalsIgnoreCase(value);
         } catch (IllegalArgumentException error) {
             return false;
         }
+    }
+
+    private void showMicrosoftClientIdSetup() {
+        LinearLayout contentView = new LinearLayout(this);
+        contentView.setOrientation(LinearLayout.VERTICAL);
+        contentView.setPadding(dp(17), dp(8), dp(17), dp(4));
+        addTo(contentView, label("This is a one-time setup for the Ice app. It is a public Application (client) ID, not your Microsoft password or a client secret.", 9, theme.muted, false), 0, 0, 0, dp(9));
+
+        EditText clientIdInput = new EditText(this);
+        clientIdInput.setSingleLine(true);
+        clientIdInput.setTextSize(11);
+        clientIdInput.setTextColor(theme.text);
+        clientIdInput.setHintTextColor(theme.muted);
+        clientIdInput.setHint("Ice Application (client) ID");
+        clientIdInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        clientIdInput.setPadding(dp(11), dp(7), dp(11), dp(7));
+        clientIdInput.setText(MicrosoftAccountAuth.getClientId(this));
+        clientIdInput.setBackground(panel(theme.raisedSurface, theme.stroke, 10));
+        addTo(contentView, clientIdInput, 0, 0, 0, dp(8));
+
+        TextView instructions = label("Register Ice as a public client in Microsoft Entra, allow personal Microsoft accounts and enable public client flows. Copy its Application (client) ID here. No client secret is needed for device-code sign-in.", 8, theme.muted, false);
+        instructions.setLineSpacing(dp(1), 1f);
+        addTo(contentView, instructions, 0, 0, 0, dp(7));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("One-time Microsoft setup")
+                .setView(contentView)
+                .setPositiveButton("SAVE APP ID", null)
+                .setNeutralButton("OPEN ENTRA", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://entra.microsoft.com")));
+                    } catch (RuntimeException error) {
+                        Toast.makeText(this, "Could not open Microsoft Entra.", Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("CANCEL", (d, w) -> d.dismiss())
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String value = clientIdInput.getText() == null ? "" : clientIdInput.getText().toString().trim();
+            if (!isValidMicrosoftClientId(value)) {
+                clientIdInput.setError("Enter a valid Application (client) ID.");
+                return;
+            }
+            MicrosoftAccountAuth.saveClientId(this, value);
+            dialog.dismiss();
+            Toast.makeText(this, "Ice sign-in configured. You can now sign in with one tap.", Toast.LENGTH_LONG).show();
+            renderPage();
+        }));
+        dialog.show();
     }
 
     private void showMicrosoftRegistrationHelp() {
@@ -924,33 +960,82 @@ public final class MainActivity extends Activity {
     }
 
     private void showMicrosoftDeviceCode(String verificationUri, String userCode) {
+        LinearLayout codeScreen = new LinearLayout(this);
+        codeScreen.setOrientation(LinearLayout.VERTICAL);
+        codeScreen.setPadding(dp(17), dp(8), dp(17), dp(4));
+
+        addTo(codeScreen, label("MICROSOFT ACCOUNT", 8, theme.accent, true), 0, 0, 0, dp(5));
+        TextView heading = label("Finish signing in", 19, theme.text, true);
+        addTo(codeScreen, heading, 0, 0, 0, dp(4));
+        TextView instructions = label("Open the Microsoft sign-in page and enter this code. Complete sign-in on Microsoft's website.", 9, theme.muted, false);
+        instructions.setLineSpacing(dp(1), 1f);
+        addTo(codeScreen, instructions, 0, 0, 0, dp(11));
+
+        LinearLayout codeCard = new LinearLayout(this);
+        codeCard.setOrientation(LinearLayout.VERTICAL);
+        codeCard.setGravity(Gravity.CENTER);
+        codeCard.setPadding(dp(15), dp(14), dp(15), dp(14));
+        GradientDrawable codeBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{mixColor(theme.surface, theme.accent, 0.25f), theme.surface});
+        codeBackground.setCornerRadius(dp(16));
+        codeBackground.setStroke(dp(1), theme.accent);
+        codeCard.setBackground(codeBackground);
+        addTo(codeCard, label("YOUR LOGIN CODE", 8, theme.muted, true), 0, 0, 0, dp(7));
+        TextView code = label(userCode, 28, theme.text, true);
+        code.setGravity(Gravity.CENTER);
+        code.setLetterSpacing(0.14f);
+        code.setSingleLine(true);
+        code.setTextIsSelectable(true);
+        codeCard.addView(code, new LinearLayout.LayoutParams(-1, dp(46)));
+        addTo(codeScreen, codeCard, 0, 0, 0, dp(11));
+
+        TextView siteLabel = label(verificationUri, 10, theme.accent, true);
+        siteLabel.setGravity(Gravity.CENTER);
+        addTo(codeScreen, siteLabel, 0, 0, 0, dp(8));
+
+        TextView open = primaryAction("OPEN MICROSOFT LOGIN   ↗");
+        open.setTextSize(10);
+        codeScreen.addView(open, new LinearLayout.LayoutParams(-1, dp(43)));
+        open.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(verificationUri)));
+            } catch (RuntimeException error) {
+                Toast.makeText(this, "Could not open Microsoft's sign-in page.", Toast.LENGTH_LONG).show();
+            }
+        });
+
+        TextView copy = smallAction("COPY LOGIN CODE", false);
+        LinearLayout.LayoutParams copyLp = new LinearLayout.LayoutParams(-1, dp(38));
+        copyLp.topMargin = dp(7);
+        codeScreen.addView(copy, copyLp);
+        copy.setOnClickListener(v -> {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("Microsoft login code", userCode));
+                Toast.makeText(this, "Login code copied.", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        LinearLayout status = new LinearLayout(this);
+        status.setGravity(Gravity.CENTER);
+        status.setOrientation(LinearLayout.HORIZONTAL);
+        TextView waiting = label("●  Waiting for Microsoft approval…", 8, 0xFF63DDA0, true);
+        status.addView(waiting);
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(-1, dp(33));
+        statusLp.topMargin = dp(5);
+        codeScreen.addView(status, statusLp);
+
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Finish signing in with Microsoft")
-                .setMessage("1. Copy or remember this code:\n\n" + userCode
-                        + "\n\n2. Open " + verificationUri
-                        + " in your browser and enter the code. Sign in only on Microsoft's website.\n\nKeep this screen open while Ice checks for approval.")
-                .setPositiveButton("OPEN MICROSOFT LOGIN", (d, w) -> {})
-                .setNeutralButton("COPY CODE", (d, w) -> {})
+                .setTitle("Microsoft sign-in")
+                .setView(codeScreen)
                 .setNegativeButton("CANCEL", (d, w) -> cancelMicrosoftSignIn())
                 .create();
         microsoftDeviceCodeDialog = dialog;
         dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(verificationUri)));
-            } catch (RuntimeException error) {
-                Toast.makeText(this, "Could not open the Microsoft sign-in page.", Toast.LENGTH_LONG).show();
-            }
-        });
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("Microsoft sign-in code", userCode));
-                Toast.makeText(this, "Sign-in code copied.", Toast.LENGTH_SHORT).show();
-            }
-        });
+        dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(36), dp(480)), -2);
     }
-
     private void cancelMicrosoftSignIn() {
         cancelMicrosoftAuth = true;
         if (microsoftAuthThread != null) microsoftAuthThread.interrupt();

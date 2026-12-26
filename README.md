@@ -17,8 +17,8 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 ## Accounts
 
 - Local Ice profile labels can be added and selected. They do not authenticate with Microsoft.
-- Microsoft sign-in uses the Microsoft identity platform device authorization grant with the Xbox sign-in scope. The user completes authentication on Microsoft's verification page; Ice never collects the Microsoft password.
-- Configure an Ice-owned public app registration, paste its Application (client) ID in Accounts, and enable public client flows. The refresh token is encrypted using Android Keystore.
+- Microsoft sign-in uses a one-tap device-code flow: Ice presents a dedicated large-code screen with Copy Code and Open Microsoft Login actions, then polls for approval. The user completes authentication on Microsoft's verification page; Ice never collects the Microsoft password.
+- The Ice public-client Application (client) ID is entered once under One-Time App Setup, not during normal sign-in. The Ice app registration must allow personal Microsoft accounts and public client flows. The refresh token is encrypted using Android Keystore.
 - Successful Microsoft OAuth authorization is not yet a validated Xbox gamer profile or Minecraft game session; Xbox/XSTS and Minecraft Services exchange remains a separate runtime milestone.
 
 ## Files and imports
