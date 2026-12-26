@@ -1268,7 +1268,7 @@ public final class MainActivity extends Activity {
                             externalPackFingerprint = "";
                             externalPacks.clear();
                         }
-                        Toast.makeText(this, "Deleted " + target.getName(), Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Deleted " + file.getName(), Toast.LENGTH_LONG).show();
                         renderPage();
                     } catch (IOException error) {
                         showFileError(error.getMessage() == null ? "Could not delete that file." : error.getMessage());
