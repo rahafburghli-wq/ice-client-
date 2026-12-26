@@ -8,13 +8,13 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 27
-        versionName = "0.9.15-levi-runtime"
+        versionCode = 28
+        versionName = "0.9.16-launcher-mode"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_21
     }
 }
 dependencies {

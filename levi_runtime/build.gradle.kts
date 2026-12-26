@@ -96,7 +96,6 @@ android {
 dependencies {
     implementation(project(":minecraft"))
     implementation(project(":pojav_controls"))
-    implementation(files(leviRoot.resolve("app/libs/discord_partner_sdk.aar")))
 
     implementation(libs.commonmark)
     implementation(libs.commonmark.ext.gfm.tables)

@@ -7,7 +7,7 @@ Ice's in-process Android Bedrock runtime integration uses the pinned source subm
 Source: https://github.com/LiteLDev/LeviLauncher-Android  
 License: Apache License 2.0 (see `third_party/LeviLauncher-Android/LICENSE`).
 
-Ice-specific runtime integration is isolated in `:levi_runtime` and the Ice application layer. The return-to-launcher behavior is modified to return to Ice rather than LeviLauncher's launcher screen.
+Ice-specific runtime integration is isolated in `:levi_runtime` and the Ice application layer. The return-to-launcher behavior is modified to return to Ice rather than LeviLauncher's launcher screen. The optional Discord Rich Presence integration is disabled in Ice builds because the upstream Discord Social SDK AAR is not included in the public source repository.
 
 ## Pojav Controls
 

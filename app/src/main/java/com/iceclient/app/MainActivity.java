@@ -454,14 +454,39 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
-    private void showRuntimeNotice() {
-        showIceInfoDialog("ICE GAME RUNTIME", "In-client Minecraft is not ready yet",
-                "You're right: opening the separate Minecraft app is not launching Minecraft inside Ice. I have removed that external-app shortcut. Ice still needs its own game-instance installer, an in-process Bedrock Activity/runtime bridge, version-specific native libraries, the authenticated session handoff and startup/crash recovery. Play will stay inside Ice and report the real runtime status until those pieces are connected; it will not send you out to Minecraft as a workaround.",
-                "UNDERSTOOD");
+    private void showLauncherModeDialog(LeviBedrockRuntimeAdapter runtime) {
+        boolean minecraftDetected = !MinecraftAppLauncher.findInstalled(this).isEmpty();
+        String message = minecraftDetected
+                ? runtime.getAvailabilityMessage()
+                : "Minecraft Bedrock is not installed on this device yet.";
+        message += "\n\nYou can still use Ice now: browse LeviMC, explore module settings, sign in, and manage imported content. To play inside Ice, install a supported official Minecraft release using an account that owns the game.";
+        new AlertDialog.Builder(this)
+                .setTitle(minecraftDetected ? "Minecraft launch needs attention" : "Ice Client is ready")
+                .setMessage(message)
+                .setPositiveButton("OPEN LEVIMC", (dialog, which) -> changePage("LEVI_MC"))
+                .setNeutralButton("VIEW MODULES", (dialog, which) -> changePage("MODULES"))
+                .setNegativeButton("CLOSE", null)
+                .show();
     }
 
     private void launchMinecraft() {
-        showRuntimeNotice();
+        LeviBedrockRuntimeAdapter runtime = new LeviBedrockRuntimeAdapter(this);
+        if (!runtime.isAvailable()) {
+            showLauncherModeDialog(runtime);
+            return;
+        }
+
+        runtime.launch(this, (state, detail) -> runOnUiThread(() -> {
+            if (state == BedrockRuntimeAdapter.State.RUNNING) {
+                Toast.makeText(this, "Minecraft is starting inside Ice.", Toast.LENGTH_SHORT).show();
+            } else if (state == BedrockRuntimeAdapter.State.FAILED) {
+                showIceInfoDialog("ICE GAME RUNTIME", "Minecraft could not start",
+                        detail == null || detail.trim().isEmpty()
+                                ? "The Bedrock runtime could not start Minecraft."
+                                : detail,
+                        "OK");
+            }
+        }));
     }
 
     private void renderLeviMc() {
@@ -828,11 +853,16 @@ public final class MainActivity extends Activity {
         addTo(gameInfo, label("Minecraft Bedrock", 14, theme.text, true), 0, 0, 0, dp(3));
         addTo(gameInfo, label(minecraftInstallDescription(), 8, theme.muted, false), 0, 0, 0, dp(5));
         boolean minecraftAvailable = !MinecraftAppLauncher.findInstalled(this).isEmpty();
-        gameInfo.addView(label(minecraftAvailable ? "●  Installed · Ice runtime pending" : "●  Minecraft not detected",
-                8, 0xFFFFC27A, true));
+        LeviBedrockRuntimeAdapter bedrockRuntime = new LeviBedrockRuntimeAdapter(this);
+        boolean minecraftReady = bedrockRuntime.isAvailable();
+        String installState = minecraftReady
+                ? "●  Ready · Google Play install verified"
+                : minecraftAvailable ? "●  Installed · launch check needed"
+                : "●  Minecraft not detected · launcher mode";
+        gameInfo.addView(label(installState, 8, 0xFFFFC27A, true));
         installDetails.addView(gameInfo, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView launch = primaryAction("Play   ▶");
+        TextView launch = primaryAction(minecraftReady ? "PLAY   ▶" : (minecraftAvailable ? "CHECK" : "EXPLORE"));
         LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(dp(112), dp(54));
         launchLp.leftMargin = dp(7);
         installDetails.addView(launch, launchLp);
@@ -844,6 +874,26 @@ public final class MainActivity extends Activity {
         dashLp.bottomMargin = dp(12);
         content.addView(dashboard, dashLp);
 
+        if (!minecraftAvailable) {
+            LinearLayout launcherMode = card();
+            rowTitle(launcherMode, "ICE LAUNCHER MODE", "READY");
+            addTo(launcherMode, label(
+                    "Ice remains usable before Minecraft is installed. Browse and refresh LeviMC, explore module settings, sign in, and manage imported worlds and packs. Game launch becomes available after a supported Minecraft installation is present.",
+                    8, theme.muted, false), 0, dp(6), 0, dp(9));
+            LinearLayout modeActions = new LinearLayout(this);
+            modeActions.setOrientation(LinearLayout.HORIZONTAL);
+            TextView browseLeviMc = smallAction("OPEN LEVIMC", true);
+            TextView browseModules = smallAction("VIEW MODULES", true);
+            modeActions.addView(browseLeviMc, new LinearLayout.LayoutParams(0, dp(36), 1f));
+            LinearLayout.LayoutParams modulesLp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+            modulesLp.leftMargin = dp(7);
+            modeActions.addView(browseModules, modulesLp);
+            browseLeviMc.setOnClickListener(v -> changePage("LEVI_MC"));
+            browseModules.setOnClickListener(v -> changePage("MODULES"));
+            addTo(launcherMode, modeActions, 0, dp(2), 0, 0);
+            add(launcherMode, 0, 0, 0, dp(8));
+        }
+
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
@@ -853,7 +903,7 @@ public final class MainActivity extends Activity {
         footer.addView(ready, new LinearLayout.LayoutParams(0, -2, 1f));
         footer.addView(label("ANDROID " + Build.VERSION.RELEASE + "  •  "
                 + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0].toUpperCase(Locale.ROOT) : "DEVICE")
-                + "   •   BEDROCK ENGINE PENDING", 7, theme.muted, true));
+                + (minecraftReady ? "   •   BEDROCK READY" : "   •   LAUNCHER MODE"), 7, theme.muted, true));
         add(footer, 0, 0, 0, dp(5));
     }
 

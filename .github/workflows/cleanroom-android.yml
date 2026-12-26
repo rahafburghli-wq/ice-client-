@@ -20,9 +20,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Apply Ice return-to-launcher bridge to pinned runtime
+      - name: Apply Ice runtime compatibility bridges
         run: |
           cp ci/overrides/MinecraftProcessRestarter.kt third_party/LeviLauncher-Android/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftProcessRestarter.kt
+          cp ci/overrides/DiscordPresence.java third_party/LeviLauncher-Android/app/src/main/java/org/levimc/launcher/core/discord/DiscordPresence.java
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
