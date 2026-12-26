@@ -803,7 +803,7 @@ public final class MainActivity extends Activity {
         StringBuilder cleaned = new StringBuilder();
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
-            if (c == '/' || c == '\\\\' || c == ':' || c == '*' || c == '?'
+            if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?'
                     || c == '"' || c == '<' || c == '>' || c == '|'
                     || Character.isISOControl(c)) {
                 cleaned.append('_');
