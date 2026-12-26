@@ -102,14 +102,14 @@ public class ExternalLeviPackCatalogTest {
         File file = File.createTempFile("ice-lip-package", ".levipack");
         try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(file))) {
             put(zip, "lip.toml",
-                    "format = 4\\n" +
-                    "id = \"github.com/example/android-mod\"\\n" +
-                    "version = \"1.2.3\"\\n" +
-                    "[info]\\n" +
-                    "name = \"Example Android Mod\"\\n" +
-                    "description = \"Test package\"\\n" +
-                    "side = \"client\"\\n" +
-                    "platform = \"android-arm64\"\\n");
+                    "format = 4\n" +
+                    "id = \"github.com/example/android-mod\"\n" +
+                    "version = \"1.2.3\"\n" +
+                    "[info]\n" +
+                    "name = \"Example Android Mod\"\n" +
+                    "description = \"Test package\"\n" +
+                    "side = \"client\"\n" +
+                    "platform = \"android-arm64\"\n");
         }
         file.deleteOnExit();
         ExternalLeviPackCatalog.Pack pack = ExternalLeviPackCatalog.inspect(file);
