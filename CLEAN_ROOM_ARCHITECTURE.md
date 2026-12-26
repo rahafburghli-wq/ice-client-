@@ -28,7 +28,7 @@ The `ice-cleanroom-android` app is built only from Ice-owned Android source and 
 
 ## Runtime boundary and limitations
 
-The app does not start the standalone Minecraft Activity and does not request `SYSTEM_ALERT_WINDOW`. Staging an archive in Ice's private storage does not install it into Minecraft. Direct Bedrock world access, pack activation, live world export and in-app gameplay require the target-version in-process Bedrock runtime and file/session bridge.
+The app does not start the standalone Minecraft Activity and does not request `SYSTEM_ALERT_WINDOW`. The Bedrock runtime remains an interface boundary only; no compatible Mojang `MainActivity` host, installed-APK runtime extraction, game-library loader, or in-game Ice overlay is currently integrated. Staging an archive in Ice's private storage does not install it into Minecraft. Direct Bedrock world access, pack activation, live world export and in-app gameplay require the target-version in-process Bedrock runtime and file/session bridge.
 
 ## LeviMC and external package inspection
 

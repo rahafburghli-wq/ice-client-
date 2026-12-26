@@ -112,6 +112,7 @@ public final class MainActivity extends Activity {
     private LinearLayout leviMcResults;
     private TextView leviMcCount;
     private TextView leviMcStatus;
+    private TextView leviMcRefreshButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -466,8 +467,16 @@ public final class MainActivity extends Activity {
         LinearLayout summary = card();
         rowTitle(summary, "LEVI MC RESOURCE CATALOGUE", "LIVE INDEX");
         addTo(summary, label("Search projects, compare Android ARM64 compatibility, and inspect package metadata in Ice. The catalogue is read directly from LeviMC's public API.", 8, theme.muted, false), 0, dp(6), 0, dp(5));
+        LinearLayout statusLine = new LinearLayout(this);
+        statusLine.setOrientation(LinearLayout.HORIZONTAL);
         leviMcStatus = label(leviMcLoading ? "CONNECTING TO LEVIMC…" : (leviMcLoaded ? "CATALOGUE READY" : "CATALOGUE NOT LOADED"), 7, theme.accent, true);
-        addTo(summary, leviMcStatus, 0, 0, 0, dp(2));
+        leviMcStatus.setGravity(Gravity.CENTER_VERTICAL);
+        statusLine.addView(leviMcStatus, new LinearLayout.LayoutParams(0, dp(34), 1f));
+        leviMcRefreshButton = smallAction(leviMcLoading ? "REFRESHING…" : "↻ REFRESH", !leviMcLoading);
+        leviMcRefreshButton.setMinWidth(dp(96));
+        statusLine.addView(leviMcRefreshButton, new LinearLayout.LayoutParams(-2, dp(34)));
+        leviMcRefreshButton.setOnClickListener(v -> loadLeviMcCatalog());
+        addTo(summary, statusLine, 0, dp(3), 0, dp(2));
         add(summary, 0, 0, 0, dp(8));
 
         EditText search = new EditText(this);
@@ -542,8 +551,16 @@ public final class MainActivity extends Activity {
     }
 
     private void loadLeviMcCatalog() {
+        if (leviMcLoading) return;
         leviMcLoading = true;
+        leviMcError = "";
         if (leviMcStatus != null) leviMcStatus.setText("CONNECTING TO LEVIMC…");
+        if (leviMcRefreshButton != null) {
+            leviMcRefreshButton.setText("REFRESHING…");
+            leviMcRefreshButton.setEnabled(false);
+            leviMcRefreshButton.setAlpha(0.62f);
+        }
+        renderLeviMcResults();
         new Thread(() -> {
             LeviMcCatalog.LoadResult result = null;
             String failure = "";
@@ -570,7 +587,16 @@ public final class MainActivity extends Activity {
                     }
                 } else {
                     leviMcError = errorText;
-                    if (leviMcStatus != null) leviMcStatus.setText("CATALOGUE UNAVAILABLE");
+                    if (leviMcStatus != null) {
+                        leviMcStatus.setText(leviMcLoaded
+                                ? "REFRESH FAILED · CURRENT LIST KEPT"
+                                : "CATALOGUE UNAVAILABLE");
+                    }
+                }
+                if (leviMcRefreshButton != null) {
+                    leviMcRefreshButton.setText("↻ REFRESH");
+                    leviMcRefreshButton.setEnabled(true);
+                    leviMcRefreshButton.setAlpha(1f);
                 }
                 renderLeviMcResults();
             });
@@ -595,14 +621,21 @@ public final class MainActivity extends Activity {
             addTo(error, label(leviMcError.isEmpty() ? "Check your internet connection and try again." : leviMcError, 8, theme.muted, false), 0, 0, 0, dp(7));
             TextView retry = smallAction("RETRY", true);
             error.addView(retry, new LinearLayout.LayoutParams(-1, dp(36)));
-            retry.setOnClickListener(v -> {
-                leviMcLoaded = false;
-                leviMcLoading = false;
-                loadLeviMcCatalog();
-                renderLeviMcResults();
-            });
+            retry.setOnClickListener(v -> loadLeviMcCatalog());
             add(error, 0, 0, 0, dp(6));
             return;
+        }
+
+        if (leviMcLoading) {
+            LinearLayout refreshing = card();
+            addTo(refreshing, label("REFRESHING THE LIVE LEVIMC INDEX", 8, theme.accent, true), 0, 0, 0, dp(4));
+            addTo(refreshing, label("Your current catalogue stays usable while Ice fetches the newest project list.", 8, theme.muted, false), 0, 0, 0, 0);
+            add(refreshing, 0, 0, 0, dp(6));
+        } else if (!leviMcError.isEmpty()) {
+            LinearLayout notice = card();
+            addTo(notice, label(leviMcStale ? "OFFLINE COPY · REFRESH NOTICE" : "REFRESH NOTICE", 8, theme.accent, true), 0, 0, 0, dp(4));
+            addTo(notice, label(leviMcError, 8, theme.muted, false), 0, 0, 0, 0);
+            add(notice, 0, 0, 0, dp(6));
         }
 
         List<LeviMcCatalog.Entry> filtered = new ArrayList<>();
