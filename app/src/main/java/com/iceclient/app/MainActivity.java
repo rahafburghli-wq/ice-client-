@@ -120,7 +120,8 @@ public final class MainActivity extends Activity {
         shell.setPadding(dp(10), dp(8), dp(10), dp(8));
         frame.addView(shell, new FrameLayout.LayoutParams(-1, -1));
 
-        shell.addView(buildNavigationRail(), new LinearLayout.LayoutParams(dp(106), -1));
+        int navigationWidth = getResources().getConfiguration().screenWidthDp < 400 ? 84 : 106;
+        shell.addView(buildNavigationRail(), new LinearLayout.LayoutParams(dp(navigationWidth), -1));
         View divider = new View(this);
         divider.setBackgroundColor(theme.stroke);
         LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(dp(1), -1);
@@ -285,13 +286,17 @@ public final class MainActivity extends Activity {
         addHeaderButton(row, settings, dp(5));
         settings.setOnClickListener(v -> changePage("SETTINGS"));
 
-        TextView minimize = headerIcon("—");
-        addHeaderButton(row, minimize, dp(5));
-        minimize.setOnClickListener(v -> moveTaskToBack(true));
+        // Keep window controls on tablet-sized layouts; on narrow phones the
+        // brand plus Pro, notification and Settings remain comfortably tappable.
+        if (getResources().getConfiguration().screenWidthDp >= 420) {
+            TextView minimize = headerIcon("—");
+            addHeaderButton(row, minimize, dp(5));
+            minimize.setOnClickListener(v -> moveTaskToBack(true));
 
-        TextView close = headerIcon("×");
-        addHeaderButton(row, close, dp(4));
-        close.setOnClickListener(v -> finish());
+            TextView close = headerIcon("×");
+            addHeaderButton(row, close, dp(4));
+            close.setOnClickListener(v -> finish());
+        }
         return row;
     }
 
@@ -538,7 +543,7 @@ public final class MainActivity extends Activity {
                 "Import .mcworld or .zip world backups. Export saved backups from this list.");
         renderFileCategory("resource_packs", "RESOURCE PACKS",
                 "Import .mcpack, .mcaddon or .zip resource packs here.");
-        renderFileCategory("levipacks", "LEVILACKS",
+        renderFileCategory("levipacks", "LEVIPACKS",
                 "Import .levipack bundles here. Ice stores them as files; it does not execute or install their contents yet.");
 
         LinearLayout note = card();
@@ -768,6 +773,7 @@ public final class MainActivity extends Activity {
 
     private boolean isSafeZipArchive(Uri uri) throws IOException {
         int entries = 0;
+        long expandedBytes = 0;
         try (InputStream raw = getContentResolver().openInputStream(uri);
              ZipInputStream zip = raw == null ? null : new ZipInputStream(raw)) {
             if (zip == null) return false;
@@ -778,7 +784,11 @@ public final class MainActivity extends Activity {
                 if (name.startsWith("/") || name.equals("..") || name.startsWith("../")
                         || name.contains("/../")) return false;
                 entries++;
-                while (zip.read(buffer) != -1) {}
+                int count;
+                while ((count = zip.read(buffer)) != -1) {
+                    expandedBytes += count;
+                    if (expandedBytes > MAX_LIBRARY_FILE_BYTES) return false;
+                }
                 zip.closeEntry();
             }
         } catch (java.util.zip.ZipException error) {
@@ -787,7 +797,7 @@ public final class MainActivity extends Activity {
         return entries > 0;
     }
 
-    private void copyWithLimit(InputStream input, OutputStream output) throws IOException {
+        private void copyWithLimit(InputStream input, OutputStream output) throws IOException {
         byte[] buffer = new byte[16384];
         long total = 0;
         int count;
