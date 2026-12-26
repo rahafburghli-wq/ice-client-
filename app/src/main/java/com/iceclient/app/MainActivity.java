@@ -898,16 +898,30 @@ public final class MainActivity extends Activity {
             }
         });
         addTo(screen, codeCard, 0, 0, 0, dp(14));
-        TextView open = primaryAction("CONTINUE TO MICROSOFT  ↗");
-        open.setTextSize(10);
-        screen.addView(open, new LinearLayout.LayoutParams(-1, dp(48)));
+        // Put the Microsoft website action near the top so it is visible even
+        // on short landscape screens. Prefer Microsoft's direct URL, with the
+        // standard verification URI as a safe fallback.
+        TextView open = primaryAction("OPEN MICROSOFT WEBSITE  ↗");
+        open.setTextSize(11);
+        screen.addView(open, new LinearLayout.LayoutParams(-1, dp(50)));
         open.setOnClickListener(v -> {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(directVerificationUri))); }
-            catch (RuntimeException error) { Toast.makeText(this, "Could not open Microsoft's sign-in page.", Toast.LENGTH_LONG).show(); }
+            String target = directVerificationUri == null || directVerificationUri.trim().isEmpty()
+                    ? verificationUri : directVerificationUri;
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(target));
+                if (intent.resolveActivity(getPackageManager()) != null) {
+                    startActivity(intent);
+                } else {
+                    Toast.makeText(this, "No browser is available to open Microsoft's sign-in page.", Toast.LENGTH_LONG).show();
+                }
+            } catch (RuntimeException error) {
+                Toast.makeText(this, "Could not open Microsoft's sign-in page. Visit " + verificationUri, Toast.LENGTH_LONG).show();
+            }
         });
-        TextView website = label(verificationUri, 9, theme.accent, true);
+        TextView website = label("Website: " + verificationUri, 9, theme.accent, true);
         website.setGravity(Gravity.CENTER);
-        addTo(screen, website, 0, dp(9), 0, dp(4));
+        website.setTextIsSelectable(true);
+        addTo(screen, website, 0, dp(8), 0, dp(4));
         LinearLayout status = new LinearLayout(this);
         status.setGravity(Gravity.CENTER);
         status.setPadding(dp(9), dp(10), dp(9), dp(10));
@@ -918,15 +932,23 @@ public final class MainActivity extends Activity {
         TextView safety = label("Your Microsoft password is entered only on Microsoft's website, never in Ice.", 8, theme.muted, false);
         safety.setGravity(Gravity.CENTER);
         addTo(screen, safety, 0, dp(3), 0, 0);
+        // Scroll the entire device-code panel; otherwise the website button can
+        // be clipped off-screen on smaller Android landscape displays.
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.addView(screen, new ScrollView.LayoutParams(-1, -2));
         AlertDialog dialog = new AlertDialog.Builder(this).create();
-        dialog.setView(screen);
+        dialog.setView(scroll);
         dialog.setButton(AlertDialog.BUTTON_NEGATIVE, "CANCEL", (d, w) -> cancelMicrosoftSignIn());
         microsoftDeviceCodeDialog = dialog;
         dialog.setOnCancelListener(d -> cancelMicrosoftSignIn());
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(theme.muted);
         dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(460)), -2);
+        int maxHeight = getResources().getDisplayMetrics().heightPixels - dp(72);
+        dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(460)),
+                Math.min(maxHeight, dp(560)));
     }
 
     private void cancelMicrosoftSignIn() {
