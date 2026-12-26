@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.net.Uri;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.provider.OpenableColumns;
 import android.widget.Toast;
 import android.graphics.Color;
@@ -35,6 +37,8 @@ import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -76,6 +80,9 @@ public final class MainActivity extends Activity {
     private TextView moduleCountLabel;
     private String pendingImportCategory = "worlds";
     private File pendingExportFile;
+    private volatile boolean cancelMicrosoftAuth;
+    private Thread microsoftAuthThread;
+    private AlertDialog microsoftDeviceCodeDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -615,19 +622,18 @@ public final class MainActivity extends Activity {
     }
 
         private void renderFiles() {
-        pageTitle("Files & Library", "Import your worlds, resource packs and LeviPacks into the Ice library.");
-        add(label("FILES ARE STORED PRIVATELY IN ICE. EXPORT THEM TO DOWNLOADS OR ANOTHER FOLDER WHEN YOU NEED THEM.", 7, theme.muted, true),
+        pageTitle("Files & Library", "Manage imported worlds, resource packs, behavior packs and LeviPacks.");
+        add(label("FILES ARE STORED PRIVATELY IN ICE. EXPORT A COPY OR DELETE AN IMPORTED FILE AT ANY TIME.", 7, theme.muted, true),
                 0, 0, 0, dp(7));
-        renderFileCategory("worlds", "WORLD BACKUPS",
-                "Import .mcworld or .zip world backups. Export saved backups from this list.");
-        renderFileCategory("resource_packs", "RESOURCE PACKS",
-                "Import .mcpack, .mcaddon or .zip resource packs here.");
+        renderFileCategory("worlds", "WORLD BACKUPS", "Import .mcworld or .zip world backups.");
+        renderFileCategory("resource_packs", "RESOURCE PACKS", "Import .mcpack, .mcaddon or .zip resource packs.");
+        renderFileCategory("behavior_packs", "BEHAVIOR PACKS", "Import .mcpack, .mcaddon or .zip behavior packs.");
         renderFileCategory("levipacks", "LEVIPACKS",
-                "Import .levipack bundles here. Ice stores them as files; it does not execute or install their contents yet.");
+                "Import .levipack bundles. Ice stores these safely; it does not execute or install their contents yet.");
 
         LinearLayout note = card();
         rowTitle(note, "HOW PACKS GET INTO MINECRAFT", "RUNTIME PENDING");
-        addTo(note, label("These imports are safely staged in the Ice library first. Installing them directly into Minecraft's private data and exporting worlds from a live Minecraft save need the in-app Bedrock file/runtime bridge, which is not connected yet. For now, use Export to save a staged file, then open that file with Minecraft manually.", 8, theme.muted, false), 0, dp(6), 0, 0);
+        addTo(note, label("These files are stored in Ice's private library. Export and delete work on these stored copies. Installing packs into Minecraft's active folders and exporting live Minecraft worlds still require the in-app Bedrock file/runtime bridge, which is not connected yet.", 8, theme.muted, false), 0, dp(6), 0, 0);
         add(note, 0, 0, 0, dp(7));
     }
 
@@ -668,10 +674,15 @@ public final class MainActivity extends Activity {
                 words.addView(label(formatBytes(file.length()), 7, theme.muted, false));
                 item.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
                 TextView save = smallAction("EXPORT", true);
-                LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(dp(66), dp(31));
-                saveLp.leftMargin = dp(6);
+                LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(dp(60), dp(31));
+                saveLp.leftMargin = dp(5);
                 item.addView(save, saveLp);
                 save.setOnClickListener(v -> startExport(file));
+                TextView delete = smallAction("DELETE", false);
+                LinearLayout.LayoutParams deleteLp = new LinearLayout.LayoutParams(dp(62), dp(31));
+                deleteLp.leftMargin = dp(5);
+                item.addView(delete, deleteLp);
+                delete.setOnClickListener(v -> confirmDeleteImportedFile(file, folder));
                 LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
                 itemLp.topMargin = dp(5);
                 section.addView(item, itemLp);
@@ -681,16 +692,57 @@ public final class MainActivity extends Activity {
     }
 
     private void renderAccounts() {
-        pageTitle("Accounts", "Manage the profiles shown in Ice Client.");
+        pageTitle("Accounts", "Connect your Microsoft account using Microsoft's own sign-in page.");
         LinearLayout microsoft = card();
-        rowTitle(microsoft, "MICROSOFT / XBOX", "NOT CONNECTED");
-        addTo(microsoft, label("Minecraft online authentication requires Microsoft's official sign-in and Xbox services. No password fields are collected by Ice.", 9, theme.muted, false), 0, dp(7), 0, dp(8));
-        TextView connect = smallAction("CONNECT MICROSOFT ACCOUNT", true);
-        addTo(microsoft, connect, 0, 0, 0, 0);
-        connect.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("Microsoft sign-in setup")
-                .setMessage("The secure Microsoft OAuth and Xbox Live flow is not connected yet. It requires an Ice-owned public client registration and redirect configuration. This button will use Microsoft's sign-in page when configured; Ice will never ask you to type your Microsoft password into an Ice form.")
-                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show());
+        boolean connected = MicrosoftAccountAuth.isConnected(this);
+        rowTitle(microsoft, "MICROSOFT / XBOX", connected ? "MICROSOFT CONNECTED" : "NOT CONNECTED");
+        if (connected) {
+            addTo(microsoft, label("Microsoft sign-in was completed. Ice has encrypted the refresh token with Android Keystore. Xbox gamer profile and Minecraft session validation are the next integration step.", 9, theme.muted, false), 0, dp(7), 0, dp(8));
+            TextView disconnect = smallAction("DISCONNECT MICROSOFT ACCOUNT", false);
+            addTo(microsoft, disconnect, 0, 0, 0, 0);
+            disconnect.setOnClickListener(v -> new AlertDialog.Builder(this)
+                    .setTitle("Disconnect Microsoft account?")
+                    .setMessage("Ice will erase the encrypted Microsoft refresh token and saved app ID from this device.")
+                    .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss())
+                    .setPositiveButton("DISCONNECT", (dialog, which) -> {
+                        cancelMicrosoftSignIn();
+                        MicrosoftAccountAuth.clearSession(this);
+                        Toast.makeText(this, "Microsoft account disconnected.", Toast.LENGTH_SHORT).show();
+                        renderPage();
+                    }).show());
+        } else {
+            addTo(microsoft, label("Use an Ice-owned Microsoft app registration. Paste its Application (client) ID below. This is a public ID, not a password or client secret. Sign-in opens Microsoft's verification page; Ice never asks for your Microsoft password.", 9, theme.muted, false), 0, dp(7), 0, dp(7));
+            EditText clientIdInput = new EditText(this);
+            clientIdInput.setSingleLine(true);
+            clientIdInput.setTextSize(10);
+            clientIdInput.setTextColor(theme.text);
+            clientIdInput.setHintTextColor(theme.muted);
+            clientIdInput.setHint("Application (client) ID");
+            clientIdInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+            clientIdInput.setPadding(dp(10), 0, dp(10), 0);
+            clientIdInput.setText(MicrosoftAccountAuth.getClientId(this));
+            clientIdInput.setBackground(panel(theme.raisedSurface, theme.stroke, 9));
+            addTo(microsoft, clientIdInput, 0, 0, 0, dp(7));
+
+            TextView connect = smallAction("SIGN IN WITH MICROSOFT", true);
+            addTo(microsoft, connect, 0, 0, 0, dp(5));
+            connect.setOnClickListener(v -> {
+                String clientId = clientIdInput.getText() == null ? "" : clientIdInput.getText().toString().trim();
+                if (!isValidMicrosoftClientId(clientId)) {
+                    new AlertDialog.Builder(this)
+                            .setTitle("Microsoft app ID required")
+                            .setMessage("Create an app registration for Ice and paste its Application (client) ID. Use the setup instructions below.")
+                            .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
+                    return;
+                }
+                MicrosoftAccountAuth.saveClientId(this, clientId);
+                startMicrosoftSignIn(clientId);
+            });
+
+            TextView help = smallAction("HOW TO SET UP MICROSOFT LOGIN", false);
+            addTo(microsoft, help, 0, 0, 0, 0);
+            help.setOnClickListener(v -> showMicrosoftRegistrationHelp());
+        }
         add(microsoft, 0, 0, 0, dp(7));
 
         LinearLayout local = card();
@@ -727,6 +779,166 @@ public final class MainActivity extends Activity {
             }
         }
         add(local, 0, 0, 0, dp(7));
+    }
+
+    private boolean isValidMicrosoftClientId(String value) {
+        try {
+            return UUID.fromString(value).toString().equalsIgnoreCase(value);
+        } catch (IllegalArgumentException error) {
+            return false;
+        }
+    }
+
+    private void showMicrosoftRegistrationHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("Prepare Microsoft sign-in for Ice")
+                .setMessage("1. Open entra.microsoft.com in your browser and go to App registrations > New registration.\n\n2. Name it Ice Client. Set Supported account types to accounts in any organizational directory and personal Microsoft accounts.\n\n3. Open Authentication > Advanced settings and enable Allow public client flows. Save.\n\n4. Copy the Application (client) ID from the Overview page and paste it into Ice.\n\nIce uses Microsoft's device-code sign-in, so no redirect URI or client secret is needed. Never paste your Microsoft password or a client secret into Ice.")
+                .setPositiveButton("OPEN MICROSOFT ENTRA", (dialog, which) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://entra.microsoft.com")));
+                    } catch (RuntimeException error) {
+                        Toast.makeText(this, "Could not open Microsoft Entra in a browser.", Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("CLOSE", (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+
+    private void startMicrosoftSignIn(String clientId) {
+        cancelMicrosoftAuth = false;
+        AlertDialog loading = new AlertDialog.Builder(this)
+                .setTitle("Microsoft sign-in")
+                .setMessage("Requesting a secure sign-in code from Microsoft…")
+                .setNegativeButton("CANCEL", (dialog, which) -> cancelMicrosoftSignIn())
+                .create();
+        loading.show();
+
+        microsoftAuthThread = new Thread(() -> {
+            try {
+                JSONObject device = MicrosoftAccountAuth.requestDeviceCode(clientId);
+                String deviceCode = device.optString("device_code", "");
+                String userCode = device.optString("user_code", "");
+                String verificationUri = device.optString("verification_uri", "https://microsoft.com/devicelogin");
+                int expiresIn = Math.max(60, device.optInt("expires_in", 900));
+                int interval = Math.max(1, device.optInt("interval", 5));
+                if (deviceCode.isEmpty() || userCode.isEmpty()) {
+                    throw new IOException("Microsoft did not return a usable device sign-in code.");
+                }
+
+                runOnUiThread(() -> {
+                    if (loading.isShowing()) loading.dismiss();
+                    if (!cancelMicrosoftAuth && !isFinishing()) {
+                        showMicrosoftDeviceCode(verificationUri, userCode);
+                    }
+                });
+
+                long deadline = System.currentTimeMillis() + expiresIn * 1000L;
+                while (!cancelMicrosoftAuth && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(interval * 1000L);
+                    if (cancelMicrosoftAuth) return;
+                    JSONObject token = MicrosoftAccountAuth.pollForToken(clientId, deviceCode);
+                    String error = token.optString("error", "");
+                    if ("authorization_pending".equals(error)) continue;
+                    if ("slow_down".equals(error)) {
+                        interval += 5;
+                        continue;
+                    }
+                    if (!error.isEmpty()) throw new IOException(token.optString("error_description", error));
+                    String refreshToken = token.optString("refresh_token", "");
+                    if (refreshToken.isEmpty()) {
+                        throw new IOException("Microsoft sign-in completed without an offline refresh token. Check that offline_access is enabled for the app.");
+                    }
+                    MicrosoftAccountAuth.saveSession(this, clientId, refreshToken);
+                    runOnUiThread(() -> {
+                        if (microsoftDeviceCodeDialog != null && microsoftDeviceCodeDialog.isShowing()) {
+                            microsoftDeviceCodeDialog.dismiss();
+                        }
+                        if (!isFinishing()) {
+                            Toast.makeText(this, "Microsoft account connected.", Toast.LENGTH_LONG).show();
+                            renderPage();
+                        }
+                    });
+                    return;
+                }
+                if (!cancelMicrosoftAuth) throw new IOException("The Microsoft sign-in code expired. Start sign-in again.");
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            } catch (Exception error) {
+                String message = error.getMessage() == null ? "Microsoft sign-in could not be completed." : error.getMessage();
+                if (message.length() > 260) message = message.substring(0, 260);
+                final String safeMessage = message;
+                runOnUiThread(() -> {
+                    if (loading.isShowing()) loading.dismiss();
+                    if (microsoftDeviceCodeDialog != null && microsoftDeviceCodeDialog.isShowing()) {
+                        microsoftDeviceCodeDialog.dismiss();
+                    }
+                    if (!cancelMicrosoftAuth && !isFinishing()) {
+                        new AlertDialog.Builder(this)
+                                .setTitle("Microsoft sign-in failed")
+                                .setMessage(safeMessage)
+                                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss()).show();
+                    }
+                });
+            }
+        }, "ice-microsoft-device-auth");
+        microsoftAuthThread.start();
+    }
+
+    private void showMicrosoftDeviceCode(String verificationUri, String userCode) {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Finish signing in with Microsoft")
+                .setMessage("1. Copy or remember this code:\n\n" + userCode
+                        + "\n\n2. Open " + verificationUri
+                        + " in your browser and enter the code. Sign in only on Microsoft's website.\n\nKeep this screen open while Ice checks for approval.")
+                .setPositiveButton("OPEN MICROSOFT LOGIN", (d, w) -> {})
+                .setNeutralButton("COPY CODE", (d, w) -> {})
+                .setNegativeButton("CANCEL", (d, w) -> cancelMicrosoftSignIn())
+                .create();
+        microsoftDeviceCodeDialog = dialog;
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(verificationUri)));
+            } catch (RuntimeException error) {
+                Toast.makeText(this, "Could not open the Microsoft sign-in page.", Toast.LENGTH_LONG).show();
+            }
+        });
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("Microsoft sign-in code", userCode));
+                Toast.makeText(this, "Sign-in code copied.", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void cancelMicrosoftSignIn() {
+        cancelMicrosoftAuth = true;
+        if (microsoftAuthThread != null) microsoftAuthThread.interrupt();
+        if (microsoftDeviceCodeDialog != null && microsoftDeviceCodeDialog.isShowing()) {
+            microsoftDeviceCodeDialog.dismiss();
+        }
+    }
+
+    private void confirmDeleteImportedFile(File file, String category) {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete imported file?")
+                .setMessage("Delete " + file.getName() + " from Ice's " + category.replace('_', ' ') + " library? This cannot be undone. It removes only the copy stored in Ice.")
+                .setNegativeButton("CANCEL", (dialog, which) -> dialog.dismiss())
+                .setPositiveButton("DELETE", (dialog, which) -> {
+                    try {
+                        File folder = libraryFolder(category).getCanonicalFile();
+                        File target = file.getCanonicalFile();
+                        if (!folder.equals(target.getParentFile()) || !target.isFile()) {
+                            throw new IOException("That file is not inside this Ice library section.");
+                        }
+                        if (!target.delete()) throw new IOException("Android could not delete that file.");
+                        Toast.makeText(this, "Deleted " + target.getName(), Toast.LENGTH_LONG).show();
+                        renderPage();
+                    } catch (IOException error) {
+                        showFileError(error.getMessage() == null ? "Could not delete that file." : error.getMessage());
+                    }
+                }).show();
     }
 
     private void showAddLocalProfile() {
@@ -850,6 +1062,8 @@ public final class MainActivity extends Activity {
         if ("worlds".equals(category)) return name.endsWith(".mcworld") || name.endsWith(".zip");
         if ("resource_packs".equals(category)) return name.endsWith(".mcpack")
                 || name.endsWith(".mcaddon") || name.endsWith(".zip");
+        if ("behavior_packs".equals(category)) return name.endsWith(".mcpack")
+                || name.endsWith(".mcaddon") || name.endsWith(".zip");
         if ("levipacks".equals(category)) return name.endsWith(".levipack");
         return false;
     }
@@ -935,8 +1149,14 @@ public final class MainActivity extends Activity {
     }
 
     private File libraryFolder(String category) {
-        String folder = "worlds".equals(category) ? "worlds"
-                : "resource_packs".equals(category) ? "resource_packs" : "levipacks";
+        String folder;
+        switch (category) {
+            case "worlds": folder = "worlds"; break;
+            case "resource_packs": folder = "resource_packs"; break;
+            case "behavior_packs": folder = "behavior_packs"; break;
+            case "levipacks": folder = "levipacks"; break;
+            default: throw new IllegalArgumentException("Unknown Ice library category.");
+        }
         return new File(new File(getFilesDir(), "ice_library"), folder);
     }
 
@@ -996,7 +1216,7 @@ public final class MainActivity extends Activity {
                     runOnUiThread(() -> {
                         if (isFinishing()) return;
                         Toast.makeText(this, "Saved to Ice Library: " + imported.getName(), Toast.LENGTH_LONG).show();
-                        render();
+                        renderPage();
                     });
                 } catch (IOException error) {
                     runOnUiThread(() -> {
@@ -1608,6 +1828,12 @@ public final class MainActivity extends Activity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    protected void onDestroy() {
+        cancelMicrosoftSignIn();
+        super.onDestroy();
     }
 
     @Override

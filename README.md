@@ -13,14 +13,18 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 ## Accounts
 
 - Local Ice profile labels can be added and selected. They do not authenticate with Microsoft.
-- Microsoft/Xbox authentication is not connected yet. The app does not collect Microsoft passwords; a secure public OAuth/Xbox flow must be configured before that button can sign in.
+- Microsoft sign-in uses the Microsoft identity platform device authorization grant with the Xbox sign-in scope. The user completes authentication on Microsoft's verification page; Ice never collects the Microsoft password.
+- Configure an Ice-owned public app registration, paste its Application (client) ID in Accounts, and enable public client flows. The refresh token is encrypted using Android Keystore.
+- Successful Microsoft OAuth authorization is not yet a validated Xbox gamer profile or Minecraft game session; Xbox/XSTS and Minecraft Services exchange remains a separate runtime milestone.
 
 ## Files and imports
 
 - Android Storage Access Framework import and export pickers.
 - World archives: `.mcworld` or `.zip`.
-- Resource packs/add-ons: `.mcpack`, `.mcaddon` or `.zip`.
+- Resource packs: `.mcpack`, `.mcaddon` or `.zip`.
+- Behavior packs: `.mcpack`, `.mcaddon` or `.zip`.
 - LeviPacks: `.levipack` archives.
+- Each staged file has its own Export and confirmed Delete actions.
 - Imports are staged and checked on a background thread. ARM64 builds use Ice's Rust JNI core to validate ZIP headers, entry paths, entry counts and expanded-size limits; other ABIs retain the Java validator. Files remain in Ice's private library and can be exported to a user-selected folder.
 - Temporary cache can be cleared without deleting imported library files.
 
