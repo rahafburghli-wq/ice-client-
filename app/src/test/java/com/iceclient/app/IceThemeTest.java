@@ -7,14 +7,22 @@ import java.util.Set;
 
 public class IceThemeTest {
     @Test
-    public void allNineThemesArePresentAndUnique() {
-        assertEquals(9, IceTheme.PRESETS.size());
+    public void allSeventeenThemesArePresentAndUnique() {
+        assertEquals(17, IceTheme.PRESETS.size());
         Set<String> names = new HashSet<>();
         for (IceTheme theme : IceTheme.PRESETS) {
             assertTrue("Duplicate theme: " + theme.name, names.add(theme.name));
         }
         assertTrue(names.contains("Liquid Glass"));
         assertTrue(names.contains("Crimson"));
+        assertTrue(names.contains("Aurora"));
+        assertTrue(names.contains("Ender"));
+        assertTrue(names.contains("Nether"));
+        assertTrue(names.contains("Sakura"));
+        assertTrue(names.contains("Abyss"));
+        assertTrue(names.contains("Amethyst"));
+        assertTrue(names.contains("Desert"));
+        assertTrue(names.contains("Cyber"));
     }
 
     @Test

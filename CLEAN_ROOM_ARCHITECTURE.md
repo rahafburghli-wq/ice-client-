@@ -7,7 +7,7 @@ The `ice-cleanroom-android` app is built only from Ice-owned Android source and 
 ## Implemented launcher features
 
 - Ice-owned landscape Activity, dark glass dashboard, large touch navigation, header controls and status footer.
-- Original voxel hero image and nine theme presets.
+- Original voxel hero image and 17 selectable presets, including Aurora, Ender, Nether, Sakura, Abyss, Amethyst, Desert and Cyber. Each preset has its own full-app color palette and artwork preview.
 - Searchable module catalogue with five presentation layouts.
 - Local haptic and keep-awake preferences.
 - Quick Tools for accounts, world import/export and cache cleanup.

@@ -498,7 +498,8 @@ public final class MainActivity extends Activity {
         LinearLayout themeTiles = new LinearLayout(this);
         themeTiles.setOrientation(LinearLayout.HORIZONTAL);
         String[] featured = {"Liquid Glass", "Crimson", "Poly Frost", "Ice", "Glacier",
-                "Ruby", "Sapphire", "Emerald", "Netherite"};
+                "Ruby", "Sapphire", "Emerald", "Netherite", "Aurora", "Ender",
+                "Nether", "Sakura", "Abyss", "Amethyst", "Desert", "Cyber"};
         int[] themeImages = {
                 R.drawable.theme_liquid_glass, R.drawable.theme_crimson,
                 R.drawable.theme_poly_frost, R.drawable.theme_ice,
@@ -514,12 +515,18 @@ public final class MainActivity extends Activity {
             tile.setPadding(dp(3), dp(3), dp(3), dp(3));
             tile.setBackground(panel(selected ? theme.accentSoft : theme.surface,
                     selected ? theme.accent : theme.stroke, 11));
-            ImageView artwork = new ImageView(this);
-            artwork.setImageResource(themeImages[i]);
-            artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            artwork.setBackground(panel(theme.raisedSurface, theme.stroke, 8));
-            artwork.setClipToOutline(true);
-            tile.addView(artwork, new LinearLayout.LayoutParams(-1, dp(48)));
+            IceTheme candidate = IceTheme.find(themeName);
+            if (i < themeImages.length) {
+                ImageView artwork = new ImageView(this);
+                artwork.setImageResource(themeImages[i]);
+                artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                artwork.setBackground(panel(candidate.raisedSurface, candidate.stroke, 8));
+                artwork.setClipToOutline(true);
+                tile.addView(artwork, new LinearLayout.LayoutParams(-1, dp(48)));
+            } else {
+                tile.addView(themeArtwork(themeName, candidate),
+                        new LinearLayout.LayoutParams(-1, dp(48)));
+            }
             TextView themeLabel = label(themeName, 8, theme.text, true);
             themeLabel.setGravity(Gravity.CENTER);
             tile.addView(themeLabel, new LinearLayout.LayoutParams(-1, dp(24)));
@@ -1325,7 +1332,7 @@ public final class MainActivity extends Activity {
     }
 
     private void renderThemes() {
-        pageTitle("Theme studio", "Nine presets. The active palette is applied to the navigation rail, module cards, filters and settings.");
+        pageTitle("Theme studio", "17 themes. Every choice updates the whole Ice interface and is saved automatically.");
         String[][] descriptions = {
             {"Poly Frost", "Violet frost and graphite."},
             {"Ice", "Arctic cyan and midnight blue."},
@@ -1334,8 +1341,16 @@ public final class MainActivity extends Activity {
             {"Sapphire", "Royal blue and cool steel."},
             {"Emerald", "Forest green and mint."},
             {"Netherite", "Forged charcoal and antique metal."},
-            {"Liquid Glass", "Translucent glass surfaces and cool ambient light."},
-            {"Crimson", "Dark wine surfaces and sharp crimson highlights."}
+            {"Liquid Glass", "Translucent navy glass and cool blue light."},
+            {"Crimson", "Dark wine surfaces and sharp crimson highlights."},
+            {"Aurora", "Northern lights in mint, teal and polar green."},
+            {"Ender", "End dimension violet with enchanted purple glow."},
+            {"Nether", "Basalt black, magma orange and lava red."},
+            {"Sakura", "Cherry blossom pink, rose and soft moonlight."},
+            {"Abyss", "Deep ocean navy with bioluminescent cyan."},
+            {"Amethyst", "Crystal cave violet with lavender highlights."},
+            {"Desert", "Warm sandstone, amber and sunset gold."},
+            {"Cyber", "Futuristic midnight blue and electric neon cyan."}
         };
         int columns = 2;
         for (int i = 0; i < descriptions.length; i += columns) {
@@ -1345,10 +1360,9 @@ public final class MainActivity extends Activity {
                 String name = descriptions[j][0];
                 IceTheme candidate = IceTheme.find(name);
                 LinearLayout tile = card();
-                tile.setPadding(dp(11), dp(10), dp(11), dp(10));
-                View swatch = new View(this);
-                swatch.setBackground(panel(candidate.accent, candidate.stroke, 6));
-                tile.addView(swatch, new LinearLayout.LayoutParams(-1, dp(5)));
+                tile.setPadding(dp(9), dp(9), dp(9), dp(9));
+                tile.addView(themeArtwork(name, candidate),
+                        new LinearLayout.LayoutParams(-1, dp(49)));
                 addTo(tile, label(name, 12, theme.text, true), 0, dp(7), 0, dp(3));
                 addTo(tile, label(descriptions[j][1], 8, theme.muted, false), 0, 0, 0, dp(6));
                 TextView select = smallAction(name.equals(theme.name) ? "ACTIVE THEME" : "APPLY THEME", true);
@@ -1370,7 +1384,49 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void renderSettings() {
+    private View themeArtwork(String themeName, IceTheme candidate) {
+        FrameLayout art = new FrameLayout(this);
+        GradientDrawable gradient = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{candidate.backgroundTop, candidate.accent, candidate.backgroundBottom});
+        gradient.setCornerRadius(dp(8));
+        gradient.setStroke(dp(1), candidate.stroke);
+        art.setBackground(gradient);
+
+        TextView mark = label(themeGlyph(themeName), 24, Color.WHITE, true);
+        mark.setGravity(Gravity.CENTER);
+        mark.setShadowLayer(dp(8), 0, 0, candidate.accent);
+        art.addView(mark, new FrameLayout.LayoutParams(-1, -1));
+        TextView accent = label("✦", 10, candidate.accent, true);
+        FrameLayout.LayoutParams accentLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        accentLp.setMargins(0, dp(2), dp(6), 0);
+        art.addView(accent, accentLp);
+        return art;
+    }
+
+    private String themeGlyph(String themeName) {
+        switch (themeName) {
+            case "Aurora": return "✧";
+            case "Ender": return "◈";
+            case "Nether": return "♨";
+            case "Sakura": return "✿";
+            case "Abyss": return "≋";
+            case "Amethyst": return "◆";
+            case "Desert": return "☼";
+            case "Cyber": return "▦";
+            case "Crimson": return "♦";
+            case "Ruby": return "◆";
+            case "Sapphire": return "✦";
+            case "Emerald": return "❖";
+            case "Netherite": return "⚒";
+            case "Glacier": return "❄";
+            case "Poly Frost": return "✧";
+            case "Liquid Glass": return "◌";
+            default: return "❄";
+        }
+    }
+
+        private void renderSettings() {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout app = card();
