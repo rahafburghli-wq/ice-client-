@@ -6,6 +6,7 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 
 - Landscape-first navigation rail and content workspace.
 - Searchable module catalogue with category filters and per-entry status.
+- Five switchable module-menu layouts: Atlas-inspired split list/details, LeviLauncher-inspired compact rows, Flarial-inspired compact tiles, Blueberry-inspired category board, and the original Ice glass card grid. All layouts preserve module search, category filtering, and the selected Ice theme.
 - Nine persistent themes: Liquid Glass, Crimson, Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald and Netherite.
 - Theme colours are applied consistently to navigation, cards, search, category filters, module entries and settings.
 - App-side haptic feedback and keep-screen-awake preferences work and persist locally.
@@ -15,7 +16,7 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 
 ## Honest runtime status
 
-The catalogue contains the full planned module set, but **gameplay modules are not active**. Each Bedrock-dependent entry is visibly marked as requiring the Ice game engine. The app does not show fake enabled switches.
+The catalogue contains the full planned module set and five switchable visual layouts, but **gameplay modules are not active**. Each Bedrock-dependent entry is visibly marked as requiring the Ice game engine. The app does not show fake enabled switches.
 
 The Android-to-Minecraft launch handoff is implemented, but the independent Bedrock session/runtime, native loading layer, in-game overlay and module API are still being developed. Starting Minecraft does not yet inject Ice modules or display an in-game Ice overlay. Until those pieces exist and are tested in a real world, this build is a landscape launcher shell and client-management UI—not a playable feature client.
 

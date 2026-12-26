@@ -37,6 +37,8 @@ public final class MainActivity extends Activity {
     private static final String KEY_PAGE = "last_page";
     private static final String KEY_HAPTICS = "ui_haptics";
     private static final String KEY_KEEP_AWAKE = "keep_awake";
+    private static final String KEY_MODULE_LAYOUT = "module_layout";
+    private static final String[] MODULE_LAYOUTS = {"Atlas", "LeviLauncher", "Flarial", "Blueberry", "Ice"};
     private static final String[] PAGES = {"HOME", "MODULES", "THEMES", "SETTINGS"};
 
     private SharedPreferences prefs;
@@ -45,6 +47,8 @@ public final class MainActivity extends Activity {
     private String page = "HOME";
     private String selectedCategory = "All";
     private String moduleQuery = "";
+    private String moduleLayout = "Ice";
+    private String selectedModuleId = "";
     private TextView moduleCountLabel;
 
     @Override
@@ -52,6 +56,7 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         theme = IceTheme.find(prefs.getString(KEY_THEME, "Liquid Glass"));
+        moduleLayout = validModuleLayout(prefs.getString(KEY_MODULE_LAYOUT, "Ice"));
         page = prefs.getString(KEY_PAGE, "HOME");
         if (!isKnownPage(page)) page = "HOME";
         applyKeepAwake();
@@ -217,7 +222,7 @@ public final class MainActivity extends Activity {
         switch (page) {
             case "MODULES":
                 title = "Module library";
-                subtitle = "Browse every planned Ice module";
+                subtitle = "Choose your menu style • " + moduleLayout;
                 break;
             case "THEMES":
                 title = "Theme studio";
@@ -356,7 +361,40 @@ public final class MainActivity extends Activity {
         row.addView(stat, lp);
     }
 
+    private String validModuleLayout(String value) {
+        for (String layout : MODULE_LAYOUTS) if (layout.equals(value)) return value;
+        return "Ice";
+    }
+
     private void renderModules() {
+        TextView layoutTitle = label("MENU LAYOUT", 8, theme.accent, true);
+        add(layoutTitle, 0, 0, 0, dp(4));
+
+        HorizontalScrollView layoutScroll = new HorizontalScrollView(this);
+        layoutScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout layoutOptions = new LinearLayout(this);
+        layoutOptions.setOrientation(LinearLayout.HORIZONTAL);
+        for (String layout : MODULE_LAYOUTS) {
+            boolean active = layout.equals(moduleLayout);
+            TextView option = label(layout, 8, active ? theme.backgroundBottom : theme.muted, true);
+            option.setGravity(Gravity.CENTER);
+            option.setPadding(dp(12), dp(7), dp(12), dp(7));
+            option.setBackground(panel(active ? theme.accent : theme.surface,
+                    active ? theme.accent : theme.stroke, 18));
+            LinearLayout.LayoutParams optionLp = new LinearLayout.LayoutParams(-2, dp(31));
+            optionLp.rightMargin = dp(5);
+            layoutOptions.addView(option, optionLp);
+            option.setOnClickListener(v -> {
+                haptic(v);
+                moduleLayout = layout;
+                prefs.edit().putString(KEY_MODULE_LAYOUT, moduleLayout).apply();
+                selectedModuleId = "";
+                renderPage();
+            });
+        }
+        layoutScroll.addView(layoutOptions, new HorizontalScrollView.LayoutParams(-2, -1));
+        add(layoutScroll, 0, 0, 0, dp(7));
+
         LinearLayout searchRow = new LinearLayout(this);
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -382,6 +420,31 @@ public final class MainActivity extends Activity {
         searchRow.addView(moduleCountLabel, countLp);
         add(searchRow, 0, 0, 0, dp(6));
 
+        if (!"Blueberry".equals(moduleLayout)) {
+            addCategoryChips();
+        }
+
+        TextView note = label("LAYOUT PRESETS CHANGE PRESENTATION ONLY. GAME MODULES STILL NEED THE ICE BEDROCK ENGINE.", 7, theme.muted, true);
+        note.setLineSpacing(dp(1), 1f);
+        add(note, 0, 0, 0, dp(6));
+
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        add(grid, 0, 0, 0, 0);
+        renderModuleGrid(grid);
+
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                moduleQuery = s == null ? "" : s.toString();
+                selectedModuleId = "";
+                renderModuleGrid(grid);
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+    }
+
+    private void addCategoryChips() {
         HorizontalScrollView categoriesScroll = new HorizontalScrollView(this);
         categoriesScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout categories = new LinearLayout(this);
@@ -400,29 +463,12 @@ public final class MainActivity extends Activity {
             chip.setOnClickListener(v -> {
                 haptic(v);
                 selectedCategory = category;
-                renderModulesKeepingSearch();
+                selectedModuleId = "";
+                renderPage();
             });
         }
         categoriesScroll.addView(categories, new HorizontalScrollView.LayoutParams(-2, -1));
         add(categoriesScroll, 0, 0, 0, dp(6));
-
-        TextView note = label("MODULES ARE CATALOGUED HERE. IN-GAME EFFECTS STAY LOCKED UNTIL THE ICE BEDROCK ENGINE IS CONNECTED.", 7, theme.muted, true);
-        note.setLineSpacing(dp(1), 1f);
-        add(note, 0, 0, 0, dp(6));
-
-        LinearLayout grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        add(grid, 0, 0, 0, 0);
-        renderModuleGrid(grid);
-
-        search.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                moduleQuery = s == null ? "" : s.toString();
-                renderModuleGrid(grid);
-            }
-            @Override public void afterTextChanged(Editable s) {}
-        });
     }
 
     private void renderModulesKeepingSearch() {
@@ -433,48 +479,198 @@ public final class MainActivity extends Activity {
         grid.removeAllViews();
         List<IceModule> filtered = IceModuleCatalog.filter(selectedCategory, moduleQuery);
         moduleCountLabel.setText(filtered.size() + " / " + IceModuleCatalog.ALL.size());
+        if (!filtered.isEmpty()) {
+            boolean selectedExists = false;
+            for (IceModule module : filtered) if (module.id.equals(selectedModuleId)) selectedExists = true;
+            if (!selectedExists) selectedModuleId = filtered.get(0).id;
+        }
 
-        int availableWidthDp = (int) (getResources().getDisplayMetrics().widthPixels /
-                getResources().getDisplayMetrics().density) - 92;
-        int columns = availableWidthDp >= 780 ? 3 : 2;
-        for (int i = 0; i < filtered.size(); i += columns) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int j = i; j < Math.min(i + columns, filtered.size()); j++) {
-                IceModule module = filtered.get(j);
-                LinearLayout tile = card();
-                tile.setPadding(dp(10), dp(9), dp(10), dp(9));
-                rowTitle(tile, module.name, module.category.toUpperCase(Locale.ROOT));
-                TextView detail = label(module.description, 8, theme.muted, false);
-                detail.setMaxLines(2);
-                detail.setLineSpacing(dp(1), 1f);
-                addTo(tile, detail, 0, dp(5), 0, dp(7));
-                TextView status = label("NEEDS GAME ENGINE", 7, theme.accent, true);
-                status.setPadding(dp(6), dp(5), dp(6), dp(5));
-                status.setBackground(panel(theme.accentSoft, theme.stroke, 8));
-                tile.addView(status, new LinearLayout.LayoutParams(-2, -2));
-                tile.setOnClickListener(v -> {
-                    haptic(v);
-                    showModuleDetails(module);
-                });
-                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
-                if (j % columns == 0) tileLp.rightMargin = dp(4);
-                else tileLp.leftMargin = dp(4);
-                row.addView(tile, tileLp);
-            }
-            if (filtered.size() % columns == 1 && i + columns > filtered.size()) {
-                View empty = new View(this);
-                row.addView(empty, new LinearLayout.LayoutParams(0, 1, 1f));
-            }
-            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
-            rowLp.bottomMargin = dp(7);
-            grid.addView(row, rowLp);
+        switch (moduleLayout) {
+            case "Atlas":
+                renderAtlasLayout(grid, filtered);
+                break;
+            case "LeviLauncher":
+                renderLeviLayout(grid, filtered);
+                break;
+            case "Flarial":
+                renderFlarialLayout(grid, filtered);
+                break;
+            case "Blueberry":
+                renderBlueberryLayout(grid, filtered);
+                break;
+            default:
+                renderIceLayout(grid, filtered);
+                break;
         }
         if (filtered.isEmpty()) {
             LinearLayout empty = card();
             addTo(empty, label("NO MODULES FOUND", 11, theme.text, true), 0, 0, 0, dp(5));
             addTo(empty, label("Try another search or choose a different category.", 9, theme.muted, false), 0, 0, 0, 0);
             grid.addView(empty);
+        }
+    }
+
+    /** Atlas-inspired split view: searchable module list and a dedicated detail pane. */
+    private void renderAtlasLayout(LinearLayout parent, List<IceModule> modules) {
+        LinearLayout split = new LinearLayout(this);
+        split.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout listPanel = card();
+        rowTitle(listPanel, "MODULES", "SELECT A MODULE");
+        for (IceModule module : modules) {
+            TextView item = label(module.name + "\n" + module.category, 9,
+                    module.id.equals(selectedModuleId) ? theme.text : theme.muted, true);
+            item.setPadding(dp(9), dp(7), dp(9), dp(7));
+            item.setBackground(panel(module.id.equals(selectedModuleId) ? theme.accentSoft : theme.raisedSurface,
+                    module.id.equals(selectedModuleId) ? theme.accent : theme.stroke, 10));
+            LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+            itemLp.topMargin = dp(5);
+            listPanel.addView(item, itemLp);
+            item.setOnClickListener(v -> {
+                selectedModuleId = module.id;
+                renderModuleGrid(parent);
+            });
+        }
+
+        LinearLayout detailPanel = card();
+        IceModule selected = findModule(modules, selectedModuleId);
+        rowTitle(detailPanel, "MODULE DETAILS", "ATLAS-STYLE");
+        if (selected != null) {
+            addTo(detailPanel, label(selected.name, 17, theme.text, true), 0, dp(12), 0, dp(4));
+            addTo(detailPanel, label(selected.category.toUpperCase(Locale.ROOT), 8, theme.accent, true), 0, 0, 0, dp(9));
+            addTo(detailPanel, label(selected.description, 10, theme.muted, false), 0, 0, 0, dp(12));
+            addTo(detailPanel, label("STATUS", 7, theme.muted, true), 0, 0, 0, dp(3));
+            addTo(detailPanel, label("WAITING FOR ICE GAME ENGINE", 8, theme.accent, true), 0, 0, 0, dp(8));
+            addTo(detailPanel, label("Settings and live toggles appear when this module has a tested Bedrock implementation.", 9, theme.muted, false), 0, 0, 0, 0);
+        }
+        split.addView(listPanel, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams detailLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        detailLp.leftMargin = dp(7);
+        split.addView(detailPanel, detailLp);
+        parent.addView(split);
+    }
+
+    private IceModule findModule(List<IceModule> modules, String id) {
+        for (IceModule module : modules) if (module.id.equals(id)) return module;
+        return modules.isEmpty() ? null : modules.get(0);
+    }
+
+    /** LeviLauncher-inspired compact inbuilt-mod cards with a simple action row. */
+    private void renderLeviLayout(LinearLayout parent, List<IceModule> modules) {
+        for (IceModule module : modules) {
+            LinearLayout row = card();
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView moduleText = label(module.name + "\n" + module.category.toUpperCase(Locale.ROOT), 9, theme.text, true);
+            moduleText.setMaxLines(2);
+            row.addView(moduleText, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView state = smallAction("ENGINE NEEDED", false);
+            row.addView(state);
+            TextView info = label("  ›", 20, theme.accent, true);
+            info.setGravity(Gravity.CENTER);
+            row.addView(info, new LinearLayout.LayoutParams(dp(27), dp(34)));
+            row.setOnClickListener(v -> showModuleDetails(module));
+            addTo(parent, row, 0, 0, 0, dp(5));
+        }
+    }
+
+    /** Flarial-inspired compact tiled grid with clear per-module state pills. */
+    private void renderFlarialLayout(LinearLayout parent, List<IceModule> modules) {
+        int columns = 3;
+        for (int i = 0; i < modules.size(); i += columns) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j = i; j < Math.min(i + columns, modules.size()); j++) {
+                IceModule module = modules.get(j);
+                LinearLayout tile = card();
+                tile.setPadding(dp(8), dp(8), dp(8), dp(8));
+                TextView glyph = label(module.name.substring(0, 1).toUpperCase(Locale.ROOT), 14, theme.accent, true);
+                glyph.setGravity(Gravity.CENTER);
+                glyph.setBackground(panel(theme.accentSoft, theme.stroke, 9));
+                tile.addView(glyph, new LinearLayout.LayoutParams(dp(28), dp(26)));
+                addTo(tile, label(module.name, 9, theme.text, true), 0, dp(5), 0, dp(3));
+                TextView state = label("NEEDS ENGINE", 7, theme.accent, true);
+                state.setPadding(dp(6), dp(4), dp(6), dp(4));
+                state.setBackground(panel(theme.accentSoft, theme.stroke, 8));
+                tile.addView(state, new LinearLayout.LayoutParams(-2, -2));
+                tile.setOnClickListener(v -> showModuleDetails(module));
+                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (j % columns == 0) tileLp.rightMargin = dp(4); else tileLp.leftMargin = dp(4);
+                row.addView(tile, tileLp);
+            }
+            if (modules.size() % columns == 1 && i + columns > modules.size()) {
+                row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+            rowLp.bottomMargin = dp(6);
+            parent.addView(row, rowLp);
+        }
+    }
+
+    /** Blueberry-inspired category sidebar and modular feature board. */
+    private void renderBlueberryLayout(LinearLayout parent, List<IceModule> modules) {
+        LinearLayout board = new LinearLayout(this);
+        board.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout categoryPanel = card();
+        rowTitle(categoryPanel, "SECTIONS", "LIBRARY");
+        for (String category : IceModuleCatalog.CATEGORIES) {
+            TextView item = label(category, 8, category.equals(selectedCategory) ? theme.text : theme.muted, true);
+            item.setPadding(dp(7), dp(8), dp(7), dp(8));
+            item.setBackground(panel(category.equals(selectedCategory) ? theme.accentSoft : Color.TRANSPARENT,
+                    category.equals(selectedCategory) ? theme.accent : Color.TRANSPARENT, 8));
+            LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+            itemLp.topMargin = dp(3);
+            categoryPanel.addView(item, itemLp);
+            item.setOnClickListener(v -> {
+                selectedCategory = category;
+                selectedModuleId = "";
+                renderPage();
+            });
+        }
+        LinearLayout featureGrid = new LinearLayout(this);
+        featureGrid.setOrientation(LinearLayout.VERTICAL);
+        renderIceCards(featureGrid, modules, 2, true);
+        board.addView(categoryPanel, new LinearLayout.LayoutParams(dp(145), -2));
+        LinearLayout.LayoutParams featuresLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        featuresLp.leftMargin = dp(7);
+        board.addView(featureGrid, featuresLp);
+        parent.addView(board);
+    }
+
+    /** Original Ice glass layout: frosted two-column cards and readable descriptions. */
+    private void renderIceLayout(LinearLayout parent, List<IceModule> modules) {
+        renderIceCards(parent, modules, 2, false);
+    }
+
+    private void renderIceCards(LinearLayout parent, List<IceModule> modules, int columns, boolean compact) {
+        for (int i = 0; i < modules.size(); i += columns) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j = i; j < Math.min(i + columns, modules.size()); j++) {
+                IceModule module = modules.get(j);
+                LinearLayout tile = card();
+                if (compact) tile.setPadding(dp(8), dp(8), dp(8), dp(8));
+                rowTitle(tile, module.name, module.category.toUpperCase(Locale.ROOT));
+                if (!compact) {
+                    TextView detail = label(module.description, 8, theme.muted, false);
+                    detail.setMaxLines(2);
+                    detail.setLineSpacing(dp(1), 1f);
+                    addTo(tile, detail, 0, dp(5), 0, dp(7));
+                }
+                TextView status = label(compact ? "ENGINE PENDING" : "NEEDS GAME ENGINE", 7, theme.accent, true);
+                status.setPadding(dp(6), dp(5), dp(6), dp(5));
+                status.setBackground(panel(theme.accentSoft, theme.stroke, 8));
+                tile.addView(status, new LinearLayout.LayoutParams(-2, -2));
+                tile.setOnClickListener(v -> showModuleDetails(module));
+                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (j % columns == 0) tileLp.rightMargin = dp(4); else tileLp.leftMargin = dp(4);
+                row.addView(tile, tileLp);
+            }
+            if (modules.size() % columns == 1 && i + columns > modules.size()) {
+                row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+            rowLp.bottomMargin = dp(7);
+            parent.addView(row, rowLp);
         }
     }
 
