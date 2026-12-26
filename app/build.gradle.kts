@@ -8,8 +8,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19
-        versionName = "0.9.7-ice-glass-dialogs"
+        versionCode = 20
+        versionName = "0.9.8-persistent-ui-settings"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
