@@ -8,7 +8,7 @@ Ice is an original Android-first Minecraft Bedrock client project. The `ice-clea
 - Larger left navigation buttons with 43dp touch height.
 - Hero landscape banner, installation panel and 2×2 Quick Tools card.
 - Featured theme tiles and Android/device status footer.
-- Five selectable module-menu layouts and nine persistent themes.
+- Five selectable module-menu layouts and twenty persistent themes.
 
 ## Accounts
 

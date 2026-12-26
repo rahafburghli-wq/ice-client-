@@ -7,8 +7,8 @@ import java.util.Set;
 
 public class IceThemeTest {
     @Test
-    public void allEighteenThemesArePresentAndUnique() {
-        assertEquals(18, IceTheme.PRESETS.size());
+    public void allTwentyThemesArePresentAndUnique() {
+        assertEquals(20, IceTheme.PRESETS.size());
         Set<String> names = new HashSet<>();
         for (IceTheme theme : IceTheme.PRESETS) {
             assertTrue("Duplicate theme: " + theme.name, names.add(theme.name));
@@ -24,6 +24,8 @@ public class IceThemeTest {
         assertTrue(names.contains("Desert"));
         assertTrue(names.contains("Cyber"));
         assertTrue(names.contains("Galaxy"));
+        assertTrue(names.contains("Void"));
+        assertTrue(names.contains("Prism"));
     }
 
     @Test

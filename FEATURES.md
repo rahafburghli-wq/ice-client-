@@ -2,7 +2,7 @@
 
 ## Clean-room checkpoint (2026-12-25)
 
-The new ice-cleanroom-android branch contains an original Android app shell, navigation, theme studio, and demo-only module catalogue. Liquid Glass is the default theme. The 18 presets are Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald, Netherite, Liquid Glass, Crimson, Aurora, Ender, Nether, Sakura, Abyss, Amethyst, Desert, Cyber and Galaxy.
+The new ice-cleanroom-android branch contains an original Android app shell, navigation, theme studio, and demo-only module catalogue. Liquid Glass is the default theme. The 20 presets are Poly Frost, Ice, Glacier, Ruby, Sapphire, Emerald, Netherite, Liquid Glass, Crimson, Aurora, Ender, Nether, Sakura, Abyss, Amethyst, Desert, Cyber, Galaxy, Void and Prism.
 
 The Bedrock runtime, game/session adapter, real in-game modules, and device testing are not implemented yet. This roadmap is a target specification, not a claim that features are complete.
 
