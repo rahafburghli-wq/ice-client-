@@ -1933,7 +1933,7 @@ public final class MainActivity extends Activity {
         enabled.setOnCheckedChangeListener((button, checked) ->
                 prefs.edit().putBoolean(modulePref(module.id, "enabled"), checked).apply());
         addTo(panelView, enabled, 0, 0, 0, dp(3));
-        addTo(panelView, label("This saves your preference locally. The Bedrock runtime is not connected yet, so it does not activate the feature in Minecraft in this alpha.", 8, theme.muted, false), 0, 0, 0, dp(10));
+        addTo(panelView, label("This saves your preferred state locally. Ice will apply it only after the matching module is connected to a compatible Bedrock runtime. It does not activate the feature in Minecraft in this alpha.", 8, theme.muted, false), 0, 0, 0, dp(10));
 
         addTo(panelView, label("MODULE-SPECIFIC OPTIONS", 8, theme.accent, true), 0, 0, 0, dp(5));
         String[] optionNames = moduleOptionNames(module);
@@ -2077,7 +2077,7 @@ public final class MainActivity extends Activity {
             moduleCountLabel.setText("SCANNING");
             LinearLayout loading = card();
             addTo(loading, label("INDEXING EXTERNAL PACKS…", 10, theme.text, true), 0, 0, 0, dp(5));
-            addTo(loading, label("Checking each LeviPack for an Ice module manifest. This does not install or execute the pack.", 8, theme.muted, false), 0, 0, 0, 0);
+            addTo(loading, label("Checking Android LeviPack mod manifests and configuration schemas. This does not install or execute the pack.", 8, theme.muted, false), 0, 0, 0, 0);
             grid.addView(loading);
             new Thread(() -> {
                 List<ExternalLeviPackCatalog.Pack> parsed = new ArrayList<>();
@@ -2106,7 +2106,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout intro = card();
         rowTitle(intro, "EXTERNAL LEVIPACKS", "IMPORTED FILES");
-        addTo(intro, label("Imported packs are listed here inside the existing Modules menu. Ice reads declared module names and settings from an Ice-compatible manifest; it does not run pack code.", 8, theme.muted, false), 0, dp(6), 0, dp(5));
+        addTo(intro, label("Imported Android LeviPacks appear here inside the existing Modules menu. Ice reads each mod manifest plus config/config.schema.json to show its name, loader, version and available settings. It never runs the pack's native code.", 8, theme.muted, false), 0, dp(6), 0, dp(5));
         addTo(intro, label("The Bedrock runtime bridge is still under development, so external modules are configuration-only and cannot affect gameplay yet.", 8, theme.muted, false), 0, 0, 0, 0);
         grid.addView(intro);
 
@@ -2142,7 +2142,7 @@ public final class MainActivity extends Activity {
             if (!pack.description.isEmpty()) addTo(packCard, label(pack.description, 8, theme.muted, false), 0, 0, 0, dp(4));
             addTo(packCard, label(pack.status, 7, theme.accent, true), 0, 0, 0, dp(6));
             if (pack.modules.isEmpty()) {
-                addTo(packCard, label("No configurable Ice modules were detected. This may be a regular resource/behavior pack or a LeviPack format that Ice does not understand yet.", 8, theme.muted, false), 0, 0, 0, 0);
+                addTo(packCard, label("No Android mod manifest was detected. This may be a resource/behavior pack, a Windows-only mod, or a LeviPack layout that Ice cannot identify yet.", 8, theme.muted, false), 0, 0, 0, 0);
             } else {
                 for (ExternalLeviPackCatalog.Module module : pack.modules) {
                     boolean moduleMatches = moduleQuery.isEmpty() || packMatches
@@ -2201,6 +2201,9 @@ public final class MainActivity extends Activity {
         }
         for (ExternalLeviPackCatalog.Setting setting : module.settings) {
             String key = externalPrefKey(pack.fileName, module.id, setting.id);
+            if (!setting.description.isEmpty()) {
+                addTo(panelView, label(setting.description, 7, theme.muted, false), 0, 0, 0, dp(3));
+            }
             if ("toggle".equals(setting.type)) {
                 Switch toggle = new Switch(this);
                 toggle.setText(setting.name);
@@ -2210,7 +2213,8 @@ public final class MainActivity extends Activity {
                 toggle.setOnCheckedChangeListener((button, checked) -> prefs.edit().putBoolean(key, checked).apply());
                 addTo(panelView, toggle, 0, 0, 0, dp(7));
             } else if ("select".equals(setting.type)) {
-                String saved = prefs.getString(key, setting.options.get(0));
+                String fallback = setting.defaultText.isEmpty() ? setting.options.get(0) : setting.defaultText;
+                String saved = prefs.getString(key, fallback);
                 TextView choice = smallAction(setting.name + "  •  " + saved, true);
                 addTo(panelView, choice, 0, 0, 0, dp(7));
                 choice.setOnClickListener(v -> new AlertDialog.Builder(this)
@@ -2220,6 +2224,24 @@ public final class MainActivity extends Activity {
                             prefs.edit().putString(key, selected).apply();
                             choice.setText(setting.name + "  •  " + selected);
                         }).show());
+            } else if ("text".equals(setting.type)) {
+                EditText value = new EditText(this);
+                value.setSingleLine(true);
+                value.setTextSize(9);
+                value.setTextColor(theme.text);
+                value.setHintTextColor(theme.muted);
+                value.setHint(setting.name);
+                value.setBackground(panel(theme.surface, theme.stroke, 9));
+                value.setPadding(dp(9), dp(6), dp(9), dp(6));
+                value.setText(prefs.getString(key, setting.defaultText));
+                value.addTextChangedListener(new TextWatcher() {
+                    @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                    @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                        prefs.edit().putString(key, s == null ? "" : s.toString()).apply();
+                    }
+                    @Override public void afterTextChanged(Editable s) {}
+                });
+                addTo(panelView, value, 0, 0, 0, dp(8));
             } else {
                 int saved = Math.max(setting.min, Math.min(setting.max, prefs.getInt(key, setting.defaultValue)));
                 TextView value = label(setting.name + "  •  " + saved, 9, theme.text, true);
