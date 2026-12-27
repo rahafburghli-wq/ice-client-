@@ -583,10 +583,12 @@ public class IceLegacyUiActivity extends Activity {
 
     private void openMinecraftInstallation(MinecraftAppLauncher.Installation installation) {
         try {
-            MinecraftAppLauncher.launch(this, installation);
+            IceMinecraftRuntime.launch(this, installation);
         } catch (RuntimeException error) {
-            showIceInfoDialog("MINECRAFT LAUNCH", "Could not open Minecraft",
-                    error.getMessage() == null ? "Android could not open the selected Minecraft app." : error.getMessage(),
+            showIceInfoDialog("ICE GAME HOST", "Could not start Minecraft inside Ice",
+                    error.getMessage() == null
+                            ? "Ice could not prepare the in-client Minecraft runtime for this installation."
+                            : error.getMessage(),
                     "OK");
         }
     }

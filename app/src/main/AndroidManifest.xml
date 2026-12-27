@@ -6,12 +6,15 @@
         <package android:name="com.mojang.minecraftpreview" />
     </queries>
     <application
+        android:name=".IceHostApplication"
         android:allowBackup="true"
+        android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Ice Client"
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:appComponentFactory=".IceGameComponentFactory">
         <activity
             android:name=".MainActivity"
             android:screenOrientation="landscape"
@@ -21,6 +24,22 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- The component belongs to Ice. The AppComponentFactory instantiates the
+             installed game's MainActivity from its own class loader in Ice's process. -->
+        <activity
+            android:name="com.mojang.minecraftpe.MainActivity"
+            android:process=":minecraft"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale|locale|layoutDirection|screenLayout"
+            android:launchMode="standard"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="minecraftpe" />
         </activity>
     </application>
 </manifest>

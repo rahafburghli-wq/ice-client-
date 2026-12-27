@@ -1,7 +1,6 @@
 package com.iceclient.app;
 
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 
@@ -10,9 +9,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Opens an already-installed official Minecraft Bedrock application.
- * This does not load Minecraft libraries, alter the package, bypass ownership
- * checks, or claim that the game is running inside Ice.
+ * Discovers official Minecraft installations. Actual Play requests are routed
+ * through IceMinecraftRuntime and Ice's in-process game-host Activity.
  */
 public final class MinecraftAppLauncher {
     private static final String RELEASE_PACKAGE = "com.mojang.minecraftpe";
@@ -46,23 +44,13 @@ public final class MinecraftAppLauncher {
                                        String label, List<Installation> result) {
         try {
             PackageInfo info = manager.getPackageInfo(packageName, 0);
-            Intent launchIntent = manager.getLaunchIntentForPackage(packageName);
-            if (launchIntent == null) return;
             long versionCode = android.os.Build.VERSION.SDK_INT >= 28
                     ? info.getLongVersionCode() : info.versionCode;
             String versionName = info.versionName == null || info.versionName.trim().isEmpty()
                     ? "Unknown version" : info.versionName.trim();
             result.add(new Installation(packageName, label, versionName, versionCode));
         } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
-            // Package visibility is restricted to the explicit manifest queries.
+            // Android package visibility is restricted to the explicit manifest queries.
         }
-    }
-
-    public static void launch(Context context, Installation installation) {
-        if (installation == null) throw new IllegalArgumentException("No Minecraft installation was selected.");
-        Intent intent = context.getPackageManager().getLaunchIntentForPackage(installation.packageName);
-        if (intent == null) throw new IllegalStateException("Android could not find a launch activity for " + installation.label + ".");
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(intent);
     }
 }

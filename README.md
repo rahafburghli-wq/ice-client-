@@ -1,29 +1,25 @@
 # Ice Client — Kotlin + C++ Android
 
-Ice is an independent, Android-first Minecraft Bedrock companion client. This branch establishes the Kotlin + C++ architecture while retaining the existing Ice visual design.
+Ice is an independent Android Minecraft Bedrock companion client. This branch adds an experimental in-process Minecraft host while preserving the existing Ice launcher interface.
 
-## What is in this branch
+## In-client launch architecture
 
-- Kotlin Android launcher Activity and Gradle Kotlin plugin.
-- Original Ice landscape interface, navy glass panels, icy-blue accents, hero art, navigation, theme artwork, and module pages retained during the language migration.
-- The previous Ice screen controller remains as a temporary Java compatibility base. It is Ice-owned code, not code imported from another launcher; its screens will be migrated to Kotlin incrementally to avoid visual regressions.
-- C++17 Android NDK library built with CMake and exposed through JNI.
-- C++ native ZIP central-directory validation with Java fallback for unsupported ZIP variants and devices.
-- Android ARM64 and ARMv7 builds.
-- Ice-owned LeviMC catalogue, module catalogue, theme system, file library, and Microsoft device-code authentication remain part of the app.
+- The Play action now targets an Activity component declared by the Ice APK, not the separate Minecraft package's launcher Activity.
+- Ice's AppComponentFactory resolves the installed official Minecraft Activity from the installed package's class loader.
+- A dedicated `:minecraft` process hosts the game Activity.
+- Ice's own `libminecraftpe.so` is a small NativeActivity entry forwarder. It attempts to load the user's installed Minecraft native library and forwards the standard native Activity startup call.
+- The Minecraft APK and native library are not bundled, patched, or redistributed.
+- The game's original purchase/account checks are not skipped or replaced.
+- This is an experimental host implementation. A successful Android build does not prove that the current Minecraft version will boot. It must be tested on a device with an official Play Store installation.
 
-## Minecraft launch behavior
+## Current limitations
 
-The Play button opens an already-installed official Minecraft Bedrock or Preview application using Android's package manager. It does not copy or embed another launcher's runtime, inject libraries into a separate app, bypass Google Play checks, or claim that Minecraft is running inside Ice. The user must install and own the official game.
+- In-client hosting currently targets the official release package `com.mojang.minecraftpe`. Preview is not yet supported.
+- The host requires Android 10 or newer because it must attach the game resource context before the game Activity's first `onCreate`.
+- The first host implementation stores writable runtime files in Ice's app sandbox. It does not access or overwrite Minecraft's private app data, so existing worlds/settings may not automatically appear. World migration must be handled separately and safely.
+- Native library loading is version/device dependent. If the package layout, activity metadata, class loader, or linker namespace is incompatible, the host must fail rather than fall back to launching the separate app.
+- No Minecraft hooks, HUD, Preloader modules, or in-game mod menu are implemented by this host milestone.
 
-## Native code and in-game mods
+## Existing launcher features
 
-The libice_core.so library in this branch belongs to the Ice launcher process. Its current native feature is archive inspection; it does not provide FPS improvements or game hooks.
-
-Actual Android in-game mods require an in-process native mod loader. LeviMC documents Android native mods through the Preloader SDK and its pl:: API, including a mod lifecycle for registering and removing hooks. Ice's own compatible Preloader host, version matching, game startup and unload lifecycle still need to be integrated. A C++ library packaged only inside the launcher cannot hook a separate Minecraft process.
-
-Until that integration is implemented and tested, Ice module toggles and imported LeviPacks remain configuration/catalogue features and are not presented as active in-game mods.
-
-## Build
-
-GitHub Actions builds the debug APK for arm64-v8a and armeabi-v7a, runs local unit tests, checks the APK package identity, and verifies the C++ library is packaged.
+Ice retains its landscape layout, navy glass panels, icy-blue accents, hero artwork, navigation, themes, LeviMC catalogue, Microsoft device-code authentication, module catalogue, and file management.
