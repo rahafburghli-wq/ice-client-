@@ -1,34 +1,56 @@
 plugins {
     id("com.android.application")
-    // Generates the Crashlytics build ID consumed by FirebaseInitProvider.
-    id("com.google.firebase.crashlytics")
 }
+
 android {
     namespace = "com.iceclient.app"
     compileSdk = 36
+
     defaultConfig {
         applicationId = "com.iceclient.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 28
-        versionName = "0.9.16-launcher-mode"
-        testInstrumentationRunner = "android.test.InstrumentationTestRunner"
-    }
-    packaging {
-        resources {
-            excludes += "META-INF/DEPENDENCIES"
+        versionCode = 29
+        versionName = "1.0.0-rust-alpha"
+        ndk {
+            abiFilters += setOf("arm64-v8a")
         }
     }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+
+    sourceSets {
+        getByName("main") {
+            // Only the tiny GameActivity entry-point bridge remains on the JVM.
+            // Every screen, page, state model and launcher action belongs to Rust.
+            java.setSrcDirs(listOf("src/rustbridge/java"))
+            jniLibs.setSrcDirs(listOf("src/main/jniLibs"))
+        }
     }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt"
+            )
+        }
+    }
+
+    ndkVersion = "28.2.13676358"
 }
+
 dependencies {
-    implementation(project(":levi_runtime"))
-    implementation("net.raphimc:MinecraftAuth:5.0.2")
-    testImplementation("junit:junit:4.13.2")
-    // Android's local-unit-test org.json stubs throw "not mocked".
-    // Use the real JSON implementation while running JVM tests.
-    testImplementation("org.json:json:20240303")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    // GameActivity supplies Android's text-input bridge for the Rust UI.
+    implementation("androidx.games:games-activity:4.4.0")
 }
