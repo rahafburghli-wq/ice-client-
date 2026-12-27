@@ -279,6 +279,7 @@ class IceSplashActivity : Activity() {
                 shader = LinearGradient(
                     logoTile.left, logoTile.top, logoTile.right, logoTile.bottom,
                     intArrayOf(0xFF1D4664.toInt(), 0xFF0D243B.toInt()),
+                    null,
                     Shader.TileMode.CLAMP
                 )
             }
