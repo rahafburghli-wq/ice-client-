@@ -48,7 +48,8 @@ jobs:
       - name: Build Ice Client Rust library
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          cargo ndk -t arm64-v8a -o app/src/main/jniLibs build --release --manifest-path native/ice_client/Cargo.toml
+          cd native/ice_client
+          cargo ndk -t arm64-v8a -o ../../app/src/main/jniLibs build --release
 
       - name: Set up Gradle
         uses: gradle/gradle-build-action@v3
