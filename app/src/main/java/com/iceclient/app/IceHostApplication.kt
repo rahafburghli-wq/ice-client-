@@ -245,34 +245,64 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             }
             recordHostStage("activity.context_bound")
             // The installed Minecraft Activity is backed by GameActivity, which calls
-            // AppCompatActivity.setContentView(). Its theme must therefore descend from
+            // AppCompatActivity.setContentView(). Its theme must descend from
             // Theme.AppCompat; Minecraft's normal manifest theme is a platform Material
             // theme and causes AppCompatDelegate to abort during onCreate().
             //
-            // Resolve this from Minecraft's own Resources because the hosted Activity is
-            // intentionally given the game's resource table by IceMinecraftActivityContext.
+            // Android resource entry names preserve dots. The underscores are only used
+            // in generated R.style field names, not in Resources.getIdentifier().
             val gameResources = runtime.gameContext.resources
             val gamePackage = IceMinecraftRuntime.GAME_PACKAGE
             val appCompatThemeNames = listOf(
-                "Theme_AppCompat_NoActionBar",
-                "Theme_AppCompat_Light_NoActionBar",
-                "Theme_AppCompat"
+                "Theme.AppCompat.NoActionBar",
+                "Theme.AppCompat.Light.NoActionBar",
+                "Theme.AppCompat.DayNight.NoActionBar",
+                "Theme.AppCompat"
             )
-            val themeId = appCompatThemeNames.firstNotNullOfOrNull { themeName ->
-                gameResources.getIdentifier(themeName, "style", gamePackage)
-                    .takeIf { it != 0 }
+            val resolvedTheme = appCompatThemeNames.firstNotNullOfOrNull { themeName ->
+                val id = gameResources.getIdentifier(themeName, "style", gamePackage)
+                if (id != 0) themeName to id else null
             } ?: throw IllegalStateException(
                 "Minecraft's installed resources do not expose an AppCompat theme. " +
                     "Checked: ${appCompatThemeNames.joinToString()}"
             )
 
-            activity.setTheme(themeId)
+            // Check the exact AppCompat attribute that AppCompatDelegate uses to reject
+            // non-AppCompat themes. This turns another bad theme selection into a useful
+            // preflight error instead of the generic crash from GameActivity.onCreate().
+            val appCompatWindowActionBarAttr = gameResources.getIdentifier(
+                "windowActionBar",
+                "attr",
+                gamePackage
+            )
+            if (appCompatWindowActionBarAttr == 0) {
+                throw IllegalStateException(
+                    "Minecraft's resource table does not expose androidx.appcompat.R.attr.windowActionBar."
+                )
+            }
+
+            activity.setTheme(resolvedTheme.second)
+            val themeCheck = activity.obtainStyledAttributes(
+                intArrayOf(appCompatWindowActionBarAttr)
+            )
+            val hasAppCompatWindowActionBar = try {
+                themeCheck.hasValue(0)
+            } finally {
+                themeCheck.recycle()
+            }
+            if (!hasAppCompatWindowActionBar) {
+                throw IllegalStateException(
+                    "Resolved ${resolvedTheme.first} (0x${resolvedTheme.second.toString(16)}), " +
+                        "but it did not provide AppCompat's windowActionBar attribute."
+                )
+            }
+
             Log.i(
                 TAG,
-                "Applied AppCompat host theme 0x${themeId.toString(16)} " +
-                    "from $gamePackage"
+                "Applied verified AppCompat theme ${resolvedTheme.first} " +
+                    "(0x${resolvedTheme.second.toString(16)}) from $gamePackage"
             )
-            recordHostStage("activity.appcompat_theme_applied")
+            recordHostStage("activity.appcompat_theme_verified")
             Log.i(TAG, "Preparing game Activity classLoader=${runtime.classLoader} nativeLibrary=${runtime.nativeLibraryPath}")
         } catch (error: Throwable) {
             Log.e(TAG, "Could not prepare Minecraft Activity context", error)
