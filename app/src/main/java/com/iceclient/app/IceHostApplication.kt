@@ -70,12 +70,9 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             uid = hostInfo.uid
         }
 
-        // The forwarder is built by Ice. It loads the real library from the official
-        // installed package and forwards the standard native Activity startup call.
-        IceMinecraftNative.loadForwarder()
-        if (!IceMinecraftNative.setRealLibraryPath(prepared.nativeLibrary.absolutePath)) {
-            throw IllegalStateException("Ice's native game-entry forwarder rejected Minecraft's library path.")
-        }
+        // Load Ice's small JNI context bridge. Android NativeActivity will resolve
+        // Minecraft's native library through the installed game's class loader.
+        IceMinecraftNative.ensureLoaded()
 
         hostRuntime = HostRuntime(
             gameContext = prepared.packageContext,
