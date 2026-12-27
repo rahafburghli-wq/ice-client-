@@ -6,7 +6,6 @@ use eframe::egui::{
 use jni::{
     jni_sig, jni_str,
     objects::JObject,
-    refs::Global,
     JavaVM, JValue,
 };
 use serde::{Deserialize, Serialize};
@@ -749,14 +748,12 @@ fn load_catalog(cache: Option<&Path>) -> Result<(Vec<ModEntry>, bool, String), S
 
 #[cfg(target_os = "android")]
 fn launch_official_minecraft(app: &AndroidApp) -> String {
-    let vm = match unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) } {
-        Ok(vm) => vm,
-        Err(error) => return format!("Android Java bridge unavailable: {error}"),
-    };
+    // SAFETY: AndroidApp exposes the live JavaVM pointer for this Activity.
+    let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };
     let activity_ptr = app.activity_as_ptr() as jni::sys::jobject;
 
     let result = vm.attach_current_thread(|env| -> jni::errors::Result<String> {
-        let activity = unsafe { env.as_cast_raw::<Global<JObject>>(&activity_ptr)? };
+        let activity = unsafe { env.as_cast_raw::<JObject>(&activity_ptr)? };
         let package_manager = env.call_method(
             activity.as_ref(),
             jni_str!("getPackageManager"),
