@@ -44,7 +44,10 @@ internal class IceMinecraftActivityContext(
     override fun getResources(): Resources = gameContext.resources
     override fun getPackageCodePath(): String = gameContext.packageCodePath
     override fun getPackageResourcePath(): String = gameContext.packageResourcePath
-    override fun getPackageManager(): PackageManager = gameContext.packageManager
+    // GameActivity resolves the Activity component from the Ice manifest before
+    // loading libminecraftpe.so. Use the original Activity base context's manager
+    // here; the Application context deliberately exposes Minecraft's PackageManager.
+    override fun getPackageManager(): PackageManager = super.getPackageManager()
 
     override fun getFilesDir(): File = gameFiles
     override fun getCacheDir(): File = gameCache
