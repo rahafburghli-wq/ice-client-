@@ -111,6 +111,7 @@ class IceSplashActivity : Activity() {
 
         var status: String = "Preparing your launcher"
 
+        private var density = resources.displayMetrics.density
         private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val secondGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -156,7 +157,6 @@ class IceSplashActivity : Activity() {
         private var starY = FloatArray(30)
         private var starAlpha = IntArray(30)
         private var panelRadius = dp(24f)
-        private var density = resources.displayMetrics.density
 
         init {
             isClickable = true
