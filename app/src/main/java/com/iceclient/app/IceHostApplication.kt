@@ -235,26 +235,11 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
 
         recordHostStage("activity.on_pre_created")
         try {
-            // Apply the host theme while the Activity still has Ice's original
-            // Resources/Theme. Android applies the manifest theme even earlier, before
-            // Activity.onCreate; this explicit set guarantees the AppCompat Theme object
-            // is initialized before the base Context is switched to Minecraft's resources.
-            activity.setTheme(R.style.IceMinecraftHostTheme)
-            val appCompatThemeCheck = activity.obtainStyledAttributes(
-                intArrayOf(androidx.appcompat.R.attr.windowActionBar)
-            )
-            val hasAppCompatTheme = try {
-                appCompatThemeCheck.hasValue(0)
-            } finally {
-                appCompatThemeCheck.recycle()
-            }
-            if (!hasAppCompatTheme) {
-                throw IllegalStateException(
-                    "IceMinecraftHostTheme is missing AppCompat's windowActionBar attribute."
-                )
-            }
-            recordHostStage("activity.ice_appcompat_theme_verified")
-
+            // GameActivity's AppCompat classes and generated R IDs come from the
+            // installed Minecraft APK's class loader. Its theme must therefore be
+            // created against Minecraft's Resources, not Ice's separately compiled
+            // AppCompat resources. Rebind the base Context first, then apply the exact
+            // theme resource declared for Minecraft's own MainActivity.
             val activityContext = IceMinecraftActivityContext(
                 base = activity.baseContext,
                 hostApplication = this,
@@ -264,9 +249,23 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
                 throw IllegalStateException("Android did not allow Ice to attach the Minecraft resource context.")
             }
             recordHostStage("activity.context_bound")
-            Log.i(TAG, "Preparing game Activity classLoader=${runtime.classLoader} nativeLibrary=${runtime.nativeLibraryPath}")
+
+            val gameTheme = runtime.activityInfo.theme.takeIf { it != 0 }
+                ?: runtime.applicationInfo.theme.takeIf { it != 0 }
+                ?: throw IllegalStateException(
+                    "The installed Minecraft APK does not declare a theme for its game Activity."
+                )
+            // ContextThemeWrapper rebuilds its Theme from the newly attached base
+            // Context when setTheme is called. This keeps the theme's Resources,
+            // attribute IDs and AppCompat implementation in the same Minecraft APK.
+            activity.setTheme(gameTheme)
+            recordHostStage("activity.minecraft_theme_applied")
+            Log.i(
+                TAG,
+                "Applied Minecraft theme resource=$gameTheme classLoader=${runtime.classLoader} nativeLibrary=${runtime.nativeLibraryPath}"
+            )
         } catch (error: Throwable) {
-            Log.e(TAG, "Could not prepare Minecraft Activity context", error)
+            Log.e(TAG, "Could not prepare Minecraft Activity context/theme", error)
             recordHostFailure("activity.on_pre_created", error)
             activity.finish()
         }
