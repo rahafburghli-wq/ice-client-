@@ -1,6 +1,5 @@
 package com.iceclient.app
 
-import android.app.NativeActivity
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -70,9 +69,20 @@ object IceMinecraftRuntime {
             )
         }
 
-        if (!NativeActivity::class.java.isAssignableFrom(gameActivityClass)) {
+        // Current Bedrock releases use Android GameActivity; older builds used
+        // NativeActivity. GameActivity extends AppCompatActivity rather than
+        // NativeActivity, so checking only NativeActivity rejects valid versions.
+        val hierarchy = generateSequence(gameActivityClass as Class<*>?) { it.superclass }
+            .map { it.name }
+            .toList()
+        val supportsNativeHost = hierarchy.any {
+            it == "android.app.NativeActivity" ||
+                it == "com.google.androidgamesdk.GameActivity"
+        }
+        if (!supportsNativeHost) {
             throw IllegalStateException(
-                "The installed Minecraft Activity is not compatible with Ice's NativeActivity host."
+                "The installed Minecraft Activity uses an unsupported Android host base. " +
+                    "Detected class hierarchy: " + hierarchy.joinToString(" -> ")
             )
         }
 

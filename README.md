@@ -8,7 +8,7 @@ Ice is an independent Android Minecraft Bedrock companion client. This branch ad
 - Ice's AppComponentFactory resolves the installed official Minecraft Activity from the installed package's class loader.
 - A dedicated `:minecraft` process hosts the game Activity.
 - Before the game's Activity calls `onCreate`, Ice attaches a Context that supplies the official game's class loader, assets, and resources.
-- Android's `NativeActivity` resolves the `minecraftpe` library through the Activity's `BaseDexClassLoader.findLibrary()` and passes that class loader's native search path to native startup. Ice does not bundle or directly `dlopen` Minecraft's library.
+- Android's `GameActivity` (current Bedrock) or `NativeActivity` (older builds) resolves the `minecraftpe` library through the Activity's game class loader. Ice does not bundle or directly `dlopen` Minecraft's library.
 - The Minecraft APK and native library are not bundled, patched, or redistributed.
 - The game's original purchase and account checks are not skipped or replaced.
 - Ice does not check the app's installer source or add Google Play Store verification. This is an experimental host implementation; a successful Android build does not prove that the current Minecraft version will boot, so it must be tested on a device with Minecraft installed.

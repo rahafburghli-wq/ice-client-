@@ -70,7 +70,7 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             uid = hostInfo.uid
         }
 
-        // Load Ice's small JNI context bridge. Android NativeActivity will resolve
+        // Load Ice's small JNI context bridge. GameActivity/NativeActivity resolves
         // Minecraft's native library through the installed game's class loader.
         IceMinecraftNative.ensureLoaded()
 
