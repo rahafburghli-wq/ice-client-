@@ -941,7 +941,7 @@ public class IceLegacyUiActivity extends Activity {
         try {
             block.setImageDrawable(getPackageManager().getApplicationIcon(MinecraftAppLauncher.findInstalled(this).get(0).packageName));
         } catch (Exception notInstalled) {
-            block.setImageResource(R.drawable.grass_block);
+            block.setImageResource(R.drawable.ic_launcher_foreground);
         }
         block.setContentDescription("Installed Minecraft Bedrock app icon");
         block.setScaleType(ImageView.ScaleType.FIT_CENTER);
