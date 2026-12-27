@@ -138,9 +138,9 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
 
         try {
             val activityContext = IceMinecraftActivityContext(
-                base = runtime.gameContext,
+                base = activity.baseContext,
                 hostApplication = this,
-                gameApplicationInfo = runtime.gameApplicationInfo
+                gameContext = runtime.gameContext
             )
             if (!IceMinecraftNative.bindActivityContext(activity, activityContext)) {
                 throw IllegalStateException("Android did not allow Ice to attach the Minecraft resource context.")

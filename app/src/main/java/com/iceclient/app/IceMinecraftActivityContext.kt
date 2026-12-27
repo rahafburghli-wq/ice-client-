@@ -3,7 +3,6 @@ package com.iceclient.app
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
-import android.content.pm.ApplicationInfo
 import android.content.res.AssetManager
 import android.content.res.Resources
 import java.io.File
@@ -11,14 +10,14 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 
 /**
- * Presents the installed game's package resources/classes to its Activity while keeping
- * writable data inside Ice's private sandbox. This deliberately does not access the
- * installed game's private /data/user/<id>/<package> directory.
+ * Presents the installed game's code/resources to its Activity while keeping
+ * writable data in Ice's private sandbox. All file operations are constrained
+ * to their designated Ice-owned directories.
  */
 internal class IceMinecraftActivityContext(
     base: Context,
     private val hostApplication: Context,
-    private val gameApplicationInfo: ApplicationInfo
+    private val gameContext: Context
 ) : ContextWrapper(base) {
     private val gameFiles: File by lazy {
         File(hostApplication.filesDir, "minecraft-host/files").apply { mkdirs() }
@@ -29,22 +28,17 @@ internal class IceMinecraftActivityContext(
     private val gameDatabases: File by lazy {
         File(hostApplication.filesDir, "minecraft-host/databases").apply { mkdirs() }
     }
-    private val gameInfo: ApplicationInfo by lazy {
-        ApplicationInfo(gameApplicationInfo).apply {
-            dataDir = hostApplication.applicationInfo.dataDir
-            deviceProtectedDataDir = hostApplication.applicationInfo.deviceProtectedDataDir
-            uid = hostApplication.applicationInfo.uid
-        }
+    private val gameDirs: File by lazy {
+        File(hostApplication.filesDir, "minecraft-host/dirs").apply { mkdirs() }
     }
 
     override fun getApplicationContext(): Context = hostApplication
-    override fun getApplicationInfo(): ApplicationInfo = gameInfo
     override fun getPackageName(): String = IceMinecraftRuntime.GAME_PACKAGE
-    override fun getClassLoader(): ClassLoader = baseContext.classLoader
-    override fun getAssets(): AssetManager = baseContext.assets
-    override fun getResources(): Resources = baseContext.resources
-    override fun getPackageCodePath(): String = baseContext.packageCodePath
-    override fun getPackageResourcePath(): String = baseContext.packageResourcePath
+    override fun getClassLoader(): ClassLoader = gameContext.classLoader
+    override fun getAssets(): AssetManager = gameContext.assets
+    override fun getResources(): Resources = gameContext.resources
+    override fun getPackageCodePath(): String = gameContext.packageCodePath
+    override fun getPackageResourcePath(): String = gameContext.packageResourcePath
     override fun getPackageManager() = hostApplication.packageManager
 
     override fun getFilesDir(): File = gameFiles
@@ -57,27 +51,34 @@ internal class IceMinecraftActivityContext(
     override fun getObbDir(): File? = hostApplication.obbDir
 
     override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
-        return hostApplication.getSharedPreferences("minecraft_host_$name", mode)
+        val safeName = name.replace('/', '_').replace('\\', '_')
+        return hostApplication.getSharedPreferences("minecraft_host_$safeName", mode)
     }
 
-    override fun getDatabasePath(name: String): File {
-        val safeName = name.replace('/', '_').replace('\\', '_')
-        return File(gameDatabases, safeName)
-    }
+    override fun getDatabasePath(name: String): File = safeChild(gameDatabases, name)
 
     override fun getDir(name: String, mode: Int): File {
-        return File(hostApplication.filesDir, "minecraft-host/dirs/${name.replace('/', '_')}").apply {
-            mkdirs()
-        }
+        return safeChild(gameDirs, name).apply { mkdirs() }
     }
 
-    override fun openFileInput(name: String): FileInputStream = FileInputStream(File(gameFiles, name))
+    override fun openFileInput(name: String): FileInputStream =
+        FileInputStream(safeChild(gameFiles, name))
 
     override fun openFileOutput(name: String, mode: Int): FileOutputStream {
-        val output = File(gameFiles, name)
+        val output = safeChild(gameFiles, name)
         output.parentFile?.mkdirs()
         return FileOutputStream(output, mode and Context.MODE_APPEND != 0)
     }
 
-    override fun deleteFile(name: String): Boolean = File(gameFiles, name).delete()
+    override fun deleteFile(name: String): Boolean = safeChild(gameFiles, name).delete()
+
+    private fun safeChild(parent: File, child: String): File {
+        val canonicalParent = parent.canonicalFile
+        val candidate = File(canonicalParent, child).canonicalFile
+        val parentPrefix = canonicalParent.path + File.separator
+        if (candidate.path != canonicalParent.path && !candidate.path.startsWith(parentPrefix)) {
+            throw SecurityException("Minecraft tried to access a path outside Ice's private game data.")
+        }
+        return candidate
+    }
 }
