@@ -1,5 +1,7 @@
 plugins {
     id("com.android.application")
+    // Generates the Crashlytics build ID consumed by FirebaseInitProvider.
+    id("com.google.firebase.crashlytics")
 }
 android {
     namespace = "com.iceclient.app"
