@@ -11,9 +11,9 @@ import java.io.File
 /**
  * Discovery and preflight checks for Ice's in-process Bedrock host.
  *
- * The game package remains installed and unmodified. Ice only accepts the
- * official release package; the game's own purchase and account checks remain
- * responsible for licensing.
+ * The game package remains installed and unmodified. Ice does not inspect the
+ * installer source or add any Google Play Store verification of its own.
+ * Minecraft's own in-game licensing/account behavior is left untouched.
  */
 object IceMinecraftRuntime {
     const val GAME_PACKAGE = "com.mojang.minecraftpe"
@@ -46,22 +46,6 @@ object IceMinecraftRuntime {
             packageManager.getApplicationInfo(packageName, 0)
         } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
             throw IllegalStateException("The official Minecraft Bedrock app is not installed.")
-        }
-
-        // On Android 11+, make sure the installed copy came from Google Play when
-        // the installer identity is available. We never patch package identity,
-        // skip licensing, or replace the game's own verification.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val installer = try {
-                packageManager.getInstallSourceInfo(packageName).installingPackageName
-            } catch (_: Exception) {
-                null
-            }
-            if (installer != null && installer != "com.android.vending") {
-                throw SecurityException(
-                    "Ice's in-client host requires the official Google Play Minecraft installation."
-                )
-            }
         }
 
         val packageContext = try {
