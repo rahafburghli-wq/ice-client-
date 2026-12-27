@@ -107,16 +107,31 @@ object IceMinecraftRuntime {
             )
         }
 
-        val nativeLibrary = File(appInfo.nativeLibraryDir.orEmpty(), NATIVE_LIBRARY_NAME)
-        if (!nativeLibrary.isFile || !nativeLibrary.canRead()) {
-            throw IllegalStateException(
-                "Minecraft's native library is not available in its installed native-library directory. " +
-                    "This package layout is not supported by the first Ice host build."
-            )
-        }
-
         @Suppress("DEPRECATION")
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName ?: "Unknown"
+        val nativeDirectory = File(appInfo.nativeLibraryDir.orEmpty())
+        val nativeLibrary = File(nativeDirectory, NATIVE_LIBRARY_NAME)
+        val requiredLibraries = requiredNativeLibraries(versionName)
+        val missingLibraries = requiredLibraries.filter { name ->
+            val file = File(nativeDirectory, name)
+            !file.isFile || !file.canRead() || file.length() <= 0L
+        }
+        // Android package installs can distribute native dependencies through split
+        // APKs or GameActivity's class-loader search path. Only the main Bedrock
+        // library must be visible at this path; other misses are diagnostic warnings.
+        if (!nativeLibrary.isFile || !nativeLibrary.canRead() || nativeLibrary.length() <= 0L) {
+            throw IllegalStateException(
+                "Minecraft's main native game library is not readable at " + nativeLibrary.absolutePath
+            )
+        }
+        if (missingLibraries.isNotEmpty()) {
+            android.util.Log.w(
+                "IceMinecraftHost",
+                "Some native dependencies are not directly visible in nativeLibraryDir: " +
+                    missingLibraries.joinToString() +
+                    ". Android may resolve these from split APKs or the game's native search path."
+            )
+        }
 
         return PreparedGame(
             packageContext = packageContext,
@@ -126,6 +141,40 @@ object IceMinecraftRuntime {
             nativeLibrary = nativeLibrary.canonicalFile,
             versionName = versionName
         )
+    }
+
+    private fun requiredNativeLibraries(versionName: String): List<String> {
+        val libraries = mutableListOf(
+            "libc++_shared.so",
+            "libfmod.so",
+            "libminecraftpe.so"
+        )
+        if (!isVersionAtLeast(versionName, "1.27.0")) {
+            libraries.add("libMediaDecoders_Android.so")
+        }
+        if (isVersionAtLeast(versionName, "1.26.70")) {
+            libraries.add("libMallocRedirect.so")
+        }
+        if (isVersionAtLeast(versionName, "1.21.130")) {
+            libraries.add("libHttpClient.Android.so")
+        }
+        return libraries
+    }
+
+    private fun isVersionAtLeast(current: String, target: String): Boolean {
+        fun parts(value: String): List<Int> = Regex("\\d+")
+            .findAll(value)
+            .take(4)
+            .mapNotNull { it.value.toIntOrNull() }
+            .toList()
+        val a = parts(current)
+        val b = parts(target)
+        for (index in 0 until maxOf(a.size, b.size)) {
+            val left = a.getOrElse(index) { 0 }
+            val right = b.getOrElse(index) { 0 }
+            if (left != right) return left > right
+        }
+        return true
     }
 
     @JvmStatic

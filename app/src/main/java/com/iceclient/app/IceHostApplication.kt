@@ -46,8 +46,13 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         if (!isGameProcess) return
 
         try {
+            installCrashRecorder()
             initializeGameProcess()
             registerActivityLifecycleCallbacks(this)
+            getSharedPreferences("ice_host_state", Context.MODE_PRIVATE)
+                .edit()
+                .putLong("last_host_started_at", System.currentTimeMillis())
+                .apply()
             Log.i(TAG, "In-process Minecraft host initialized for ${hostRuntime?.versionName}")
         } catch (error: Throwable) {
             Log.e(TAG, "In-process Minecraft host initialization failed", error)
@@ -56,6 +61,37 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
                 .putString("last_host_error", error.message ?: error.javaClass.simpleName)
                 .apply()
             throw IllegalStateException("Ice could not initialize the Minecraft host: ${error.message}", error)
+        }
+    }
+
+    private fun installCrashRecorder() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val report = buildString {
+                    append("Ice Minecraft host Java crash\n")
+                    append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
+                    append("Android: ").append(Build.VERSION.RELEASE)
+                        .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
+                    append("Thread: ").append(thread.name).append('\n')
+                    append("Time: ").append(System.currentTimeMillis()).append("\n\n")
+                    append(Log.getStackTraceString(error))
+                }
+                getSharedPreferences("ice_host_state", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_host_crash_report", report)
+                    .putString("last_host_error", error.message ?: error.javaClass.simpleName)
+                    .putLong("last_host_crash_time", System.currentTimeMillis())
+                    .apply()
+                Log.e(TAG, "Captured Minecraft host Java crash report", error)
+            } catch (recordError: Throwable) {
+                Log.e(TAG, "Could not persist Minecraft host crash report", recordError)
+            }
+            if (previous != null) {
+                previous.uncaughtException(thread, error)
+            } else {
+                Process.killProcess(Process.myPid())
+            }
         }
     }
 
@@ -108,6 +144,16 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         return if (isGameProcess) IceMinecraftRuntime.GAME_PACKAGE else super.getPackageName()
     }
 
+    override fun getPackageManager(): android.content.pm.PackageManager {
+        return if (isGameProcess) hostRuntime?.gameContext?.packageManager ?: super.getPackageManager()
+        else super.getPackageManager()
+    }
+
+    override fun getContentResolver(): android.content.ContentResolver {
+        return if (isGameProcess) hostRuntime?.gameContext?.contentResolver ?: super.getContentResolver()
+        else super.getContentResolver()
+    }
+
     override fun createPackageContext(packageName: String, flags: Int): Context {
         val runtime = hostRuntime
         if (isGameProcess && packageName == IceMinecraftRuntime.GAME_PACKAGE && runtime != null) {
@@ -142,14 +188,24 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             if (!IceMinecraftNative.bindActivityContext(activity, activityContext)) {
                 throw IllegalStateException("Android did not allow Ice to attach the Minecraft resource context.")
             }
-            val themeId = runtime.gameContext.packageManager.getActivityInfo(
+            val gameActivityInfo = runtime.gameContext.packageManager.getActivityInfo(
                 android.content.ComponentName(
                     IceMinecraftRuntime.GAME_PACKAGE,
                     IceMinecraftRuntime.MAIN_ACTIVITY_CLASS
                 ),
                 PackageManagerFlags.activityMetaData()
-            ).theme
-            if (themeId != 0) activity.setTheme(themeId)
+            )
+            // If the game Activity has no explicit theme, it inherits the game's
+            // application theme. Do not leave GameActivity on Ice's launcher theme.
+            val themeId = gameActivityInfo.theme.takeIf { it != 0 }
+                ?: runtime.gameContext.applicationInfo.theme
+            if (themeId != 0) {
+                activity.setTheme(themeId)
+                Log.i(TAG, "Applied Minecraft theme resource 0x${themeId.toString(16)}")
+            } else {
+                Log.w(TAG, "Minecraft does not declare an Activity or application theme.")
+            }
+            Log.i(TAG, "Preparing game Activity classLoader=${runtime.classLoader} nativeLibrary=${runtime.nativeLibraryPath}")
         } catch (error: Throwable) {
             Log.e(TAG, "Could not prepare Minecraft Activity context", error)
             getSharedPreferences("ice_host_state", Context.MODE_PRIVATE)

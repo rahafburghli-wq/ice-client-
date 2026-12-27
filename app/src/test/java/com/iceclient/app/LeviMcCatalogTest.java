@@ -57,6 +57,17 @@ public class LeviMcCatalogTest {
         assertFalse(LeviMcCatalog.matches(entry, "example freecam", true));
     }
 
+    @Test public void downloadableReleaseAssetHasReadableSize() {
+        LeviMcCatalog.ReleaseAsset asset = new LeviMcCatalog.ReleaseAsset(
+                "Arke-client-android-arm64.mcmod",
+                "https://example.invalid/Arke.mcmod",
+                "0.2.0",
+                14899585L
+        );
+        assertEquals("14.2 MB", asset.sizeLabel());
+        assertEquals("0.2.0", asset.version);
+    }
+
     @Test public void rejectsMissingModsArray() throws Exception {
         try {
             LeviMcCatalog.parse("{\"items\":[]}");

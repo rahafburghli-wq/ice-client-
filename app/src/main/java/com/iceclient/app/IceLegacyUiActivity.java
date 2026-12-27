@@ -3,6 +3,9 @@ package com.iceclient.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -17,6 +20,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.HapticFeedbackConstants;
@@ -114,6 +118,7 @@ public class IceLegacyUiActivity extends Activity {
     private TextView leviMcCount;
     private TextView leviMcStatus;
     private TextView leviMcRefreshButton;
+    private static final String KEY_LAST_MINECRAFT_EXIT_SHOWN = "last_minecraft_exit_shown";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -126,9 +131,109 @@ public class IceLegacyUiActivity extends Activity {
             if (!isKnownPage(page)) page = "HOME";
             applyKeepAwake();
             render();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && content != null) {
+                content.postDelayed(this::showPreviousMinecraftHostExit, 250L);
+            }
         } catch (Throwable error) {
             android.util.Log.e("IceClientStartup", "Ice could not render its main screen.", error);
             showStartupFailure(error);
+        }
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.R)
+    private void showPreviousMinecraftHostExit() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || isFinishing() || isDestroyed()) return;
+        try {
+            ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (manager == null) return;
+            List<ApplicationExitInfo> exits = manager.getHistoricalProcessExitReasons(getPackageName(), 0, 8);
+            if (exits == null || exits.isEmpty()) return;
+
+            long alreadyShown = prefs.getLong(KEY_LAST_MINECRAFT_EXIT_SHOWN, 0L);
+            for (ApplicationExitInfo info : exits) {
+                String processName = info.getProcessName();
+                if (processName == null || !processName.endsWith(":minecraft")) continue;
+                if (info.getTimestamp() <= alreadyShown) continue;
+
+                int reason = info.getReason();
+                if (reason == ApplicationExitInfo.REASON_EXIT_SELF
+                        || reason == ApplicationExitInfo.REASON_USER_REQUESTED) {
+                    prefs.edit().putLong(KEY_LAST_MINECRAFT_EXIT_SHOWN, info.getTimestamp()).apply();
+                    return;
+                }
+
+                StringBuilder report = new StringBuilder();
+                report.append("Ice Minecraft host stopped unexpectedly\n")
+                        .append("Process: ").append(processName).append('\n')
+                        .append("Reason: ").append(exitReasonLabel(reason)).append(" (").append(reason).append(")\n")
+                        .append("Status: ").append(info.getStatus()).append('\n')
+                        .append("Time: ").append(new java.util.Date(info.getTimestamp())).append('\n');
+                if (info.getDescription() != null && !info.getDescription().trim().isEmpty()) {
+                    report.append("System detail: ").append(info.getDescription()).append('\n');
+                }
+                String systemTrace = readExitTrace(info);
+                if (!systemTrace.isEmpty()) {
+                    report.append("\nSystem trace:\n").append(systemTrace);
+                }
+                String javaReport = getSharedPreferences("ice_host_state", MODE_PRIVATE)
+                        .getString("last_host_crash_report", "");
+                String lastError = getSharedPreferences("ice_host_state", MODE_PRIVATE)
+                        .getString("last_host_error", "");
+                if (!lastError.isEmpty()) report.append("Last host error: ").append(lastError).append('\n');
+                if (!javaReport.isEmpty()) report.append("\n").append(javaReport);
+                report.append("\n\nCopy this report and send it to Ice support so the launch failure can be traced.");
+
+                prefs.edit().putLong(KEY_LAST_MINECRAFT_EXIT_SHOWN, info.getTimestamp()).apply();
+                final String reportText = report.toString();
+                new AlertDialog.Builder(this)
+                        .setTitle("Minecraft stopped inside Ice")
+                        .setMessage(reportText)
+                        .setPositiveButton("COPY REPORT", (dialog, which) -> {
+                            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            if (clipboard != null) {
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Ice Minecraft crash report", reportText));
+                                Toast.makeText(this, "Crash report copied.", Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .setNegativeButton("CLOSE", null)
+                        .show();
+                return;
+            }
+        } catch (Throwable error) {
+            android.util.Log.w("IceMinecraftHost", "Could not read previous Minecraft process exit details.", error);
+        }
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.R)
+    private String readExitTrace(ApplicationExitInfo info) {
+        try (InputStream input = info.getTraceInputStream()) {
+            if (input == null) return "";
+            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int total = 0;
+            int count;
+            while ((count = input.read(buffer)) != -1 && total < 64 * 1024) {
+                int accepted = Math.min(count, 64 * 1024 - total);
+                output.write(buffer, 0, accepted);
+                total += accepted;
+                if (accepted < count) break;
+            }
+            return output.toString(java.nio.charset.StandardCharsets.UTF_8.name());
+        } catch (Exception unavailable) {
+            return "";
+        }
+    }
+
+    private String exitReasonLabel(int reason) {
+        switch (reason) {
+            case ApplicationExitInfo.REASON_CRASH: return "Java crash";
+            case ApplicationExitInfo.REASON_CRASH_NATIVE: return "Native crash";
+            case ApplicationExitInfo.REASON_ANR: return "Application not responding";
+            case ApplicationExitInfo.REASON_LOW_MEMORY: return "System low memory";
+            case ApplicationExitInfo.REASON_INITIALIZATION_FAILURE: return "Process initialization failure";
+            case ApplicationExitInfo.REASON_DEPENDENCY_DIED: return "A required process died";
+            case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: return "Excessive resource usage";
+            default: return "Unexpected process exit";
         }
     }
 
@@ -138,6 +243,9 @@ public class IceLegacyUiActivity extends Activity {
         if (prefs != null) {
             try {
                 applyKeepAwake();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && content != null) {
+                    content.postDelayed(this::showPreviousMinecraftHostExit, 180L);
+                }
                 // Rebuild only the current page when returning from Android's file picker.
                 if ("HOME".equals(page) && content != null) renderPage();
             } catch (Throwable error) {
@@ -152,9 +260,9 @@ public class IceLegacyUiActivity extends Activity {
      * It lets the user copy the real stack trace without needing ADB or a PC.
      */
     private void showStartupFailure(Throwable error) {
-        String report = "Ice Client startup failure\\n"
-                + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\\n"
-                + "Android " + android.os.Build.VERSION.RELEASE + "\\n\\n"
+        String report = "Ice Client startup failure\n"
+                + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n"
+                + "Android " + android.os.Build.VERSION.RELEASE + "\n\n"
                 + android.util.Log.getStackTraceString(error);
 
         try {
@@ -798,9 +906,21 @@ public class IceLegacyUiActivity extends Activity {
             addTo(item, label(entry.downloads + " downloads   ·   ★ " + entry.stars
                     + (entry.gameVersions.isEmpty() ? "" : "   ·   " + entry.gameVersions.get(0)),
                     7, theme.muted, true), 0, 0, 0, dp(6));
+            LinearLayout actions = new LinearLayout(this);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
             TextView details = smallAction("VIEW DETAILS", true);
-            item.addView(details, new LinearLayout.LayoutParams(-1, dp(34)));
+            TextView download = smallAction(
+                    entry.androidArm64() && entry.clientSide() ? "DOWNLOAD" : "NO ANDROID BUILD",
+                    entry.androidArm64() && entry.clientSide());
+            actions.addView(details, new LinearLayout.LayoutParams(0, dp(36), 1f));
+            LinearLayout.LayoutParams downloadLp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+            downloadLp.leftMargin = dp(6);
+            actions.addView(download, downloadLp);
             details.setOnClickListener(v -> showLeviMcDetails(entry));
+            if (entry.androidArm64() && entry.clientSide()) {
+                download.setOnClickListener(v -> downloadLeviMcMod(entry));
+            }
+            addTo(item, actions, 0, 0, 0, 0);
             add(item, 0, 0, 0, dp(7));
         }
         if (end < filtered.size()) {
@@ -828,9 +948,10 @@ public class IceLegacyUiActivity extends Activity {
             details.append("\n\nDependencies:");
             for (String dep : entry.dependencies) details.append("\n• ").append(dep);
         }
-        details.append("\n\nIce status: Browse-only. The lip-compatible installer and Bedrock Preloader are not connected, so this project has not been installed or activated.");
+        details.append("\n\nIce status: Download saves the selected Android release package to Downloads/IceClient. It does not install or activate the mod yet; Bedrock Preloader integration is still being developed.");
         new AlertDialog.Builder(this).setTitle(entry.name).setMessage(details.toString())
-                .setPositiveButton("COPY PACKAGE ID", (dialog, which) -> {
+                .setPositiveButton("DOWNLOAD ANDROID BUILD", (dialog, which) -> downloadLeviMcMod(entry))
+                .setNeutralButton("COPY PACKAGE ID", (dialog, which) -> {
                     ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                     if (clipboard != null) {
                         clipboard.setPrimaryClip(ClipData.newPlainText("LeviMC package ID", entry.id));
@@ -839,6 +960,103 @@ public class IceLegacyUiActivity extends Activity {
                 })
                 .setNegativeButton("CLOSE", (dialog, which) -> dialog.dismiss())
                 .show();
+    }
+
+    private void downloadLeviMcMod(LeviMcCatalog.Entry entry) {
+        if (!entry.androidArm64() || !entry.clientSide()) {
+            showIceInfoDialog("LEVI MC DOWNLOAD", "No Android build available",
+                    "This project does not declare an Android ARM64 client build in the LeviMC catalogue.",
+                    "OK");
+            return;
+        }
+
+        AlertDialog loading = new AlertDialog.Builder(this)
+                .setTitle("Preparing " + entry.name)
+                .setMessage("Finding the newest Android ARM64 client package…")
+                .setNegativeButton("CANCEL", null)
+                .create();
+        loading.show();
+        new Thread(() -> {
+            List<LeviMcCatalog.ReleaseAsset> assets = null;
+            String failure = "";
+            try {
+                assets = LeviMcCatalog.loadLatestAndroidClientAssets(entry);
+            } catch (IOException error) {
+                failure = error.getMessage() == null ? "Could not find a downloadable release." : error.getMessage();
+            }
+            List<LeviMcCatalog.ReleaseAsset> foundAssets = assets;
+            String errorText = failure;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                try { loading.dismiss(); } catch (RuntimeException ignored) {}
+                if (foundAssets == null || foundAssets.isEmpty()) {
+                    showIceInfoDialog("LEVI MC DOWNLOAD", "Download unavailable",
+                            errorText + "\n\nYou can still open the project page from its LeviMC details.",
+                            "OK");
+                    return;
+                }
+                showLeviMcReleaseAssets(entry, foundAssets);
+            });
+        }, "ice-levimc-release").start();
+    }
+
+    private void showLeviMcReleaseAssets(LeviMcCatalog.Entry entry,
+                                         List<LeviMcCatalog.ReleaseAsset> assets) {
+        if (assets.size() == 1) {
+            LeviMcCatalog.ReleaseAsset asset = assets.get(0);
+            new AlertDialog.Builder(this)
+                    .setTitle(entry.name + " · " + asset.version)
+                    .setMessage(asset.name + "\n" + asset.sizeLabel()
+                            + "\n\nThe file will be saved to Downloads/IceClient. Downloading does not install or activate it.")
+                    .setPositiveButton("DOWNLOAD", (dialog, which) -> enqueueLeviMcDownload(entry, asset))
+                    .setNegativeButton("CANCEL", null)
+                    .show();
+            return;
+        }
+
+        String[] choices = new String[assets.size()];
+        for (int i = 0; i < assets.size(); i++) {
+            LeviMcCatalog.ReleaseAsset asset = assets.get(i);
+            choices[i] = asset.name + "  ·  " + asset.sizeLabel();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(entry.name + " · " + assets.get(0).version)
+                .setItems(choices, (dialog, which) -> enqueueLeviMcDownload(entry, assets.get(which)))
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void enqueueLeviMcDownload(LeviMcCatalog.Entry entry,
+                                       LeviMcCatalog.ReleaseAsset asset) {
+        try {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) throw new IllegalStateException("Android's download service is unavailable.");
+
+            String projectName = entry.name.replaceAll("[^A-Za-z0-9._-]", "_");
+            String fileName = asset.name.replaceAll("[^A-Za-z0-9._-]", "_");
+            if (fileName.isEmpty()) fileName = "levimc-package.mcmod";
+            String destination = "IceClient/" + projectName + "-" + asset.version + "-" + fileName;
+
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(asset.downloadUrl));
+            request.setTitle("Ice Client · " + entry.name);
+            request.setDescription("LeviMC Android package · " + asset.sizeLabel());
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(false);
+            request.setMimeType("application/octet-stream");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, destination);
+            } else {
+                request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, destination);
+            }
+            long downloadId = manager.enqueue(request);
+            Toast.makeText(this, "Download queued. Check Downloads/IceClient.", Toast.LENGTH_LONG).show();
+            android.util.Log.i("IceLeviMc", "Queued package download id=" + downloadId + " url=" + asset.downloadUrl);
+        } catch (Exception error) {
+            showIceInfoDialog("LEVI MC DOWNLOAD", "Could not start download",
+                    error.getMessage() == null ? "Android could not queue this file." : error.getMessage(),
+                    "OK");
+        }
     }
 
     private void showComingSoon(String feature) {

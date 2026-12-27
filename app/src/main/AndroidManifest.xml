@@ -12,19 +12,25 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Ice Client"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:theme="@style/IceSplashTheme"
         android:supportsRtl="true"
         android:appComponentFactory=".IceGameComponentFactory">
         <activity
-            android:name=".MainActivity"
+            android:name=".IceSplashActivity"
             android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/IceSplashTheme"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".MainActivity"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false" />
 
         <!-- The component belongs to Ice. The AppComponentFactory instantiates the
              installed game's MainActivity from its own class loader in Ice's process. -->

@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -173,6 +174,184 @@ public final class LeviMcCatalog {
         } else {
             entries.sort(Comparator.comparing((Entry e) -> e.updated).reversed()
                     .thenComparing(Comparator.comparingLong((Entry e) -> e.downloads).reversed()));
+        }
+    }
+
+    /** A downloadable Android client package attached to a published LeviMC release. */
+    public static final class ReleaseAsset {
+        public final String name;
+        public final String downloadUrl;
+        public final String version;
+        public final long sizeBytes;
+
+        ReleaseAsset(String name, String downloadUrl, String version, long sizeBytes) {
+            this.name = name;
+            this.downloadUrl = downloadUrl;
+            this.version = version;
+            this.sizeBytes = sizeBytes;
+        }
+
+        public String sizeLabel() {
+            if (sizeBytes <= 0) return "Size unknown";
+            if (sizeBytes < 1024L * 1024L) return Math.max(1L, sizeBytes / 1024L) + " KB";
+            return String.format(Locale.ROOT, "%.1f MB", sizeBytes / (1024.0 * 1024.0));
+        }
+    }
+
+    /**
+     * Resolves the newest version whose published lip metadata declares an
+     * Android ARM64 client variant, then reads the actual package files from
+     * that GitHub release. The API index itself intentionally contains no
+     * direct binary URLs.
+     */
+    public static List<ReleaseAsset> loadLatestAndroidClientAssets(Entry entry) throws IOException {
+        if (entry == null) throw new IOException("No LeviMC project was selected.");
+        if (!entry.androidArm64() || !entry.clientSide()) {
+            throw new IOException("This project does not declare an Android ARM64 client build.");
+        }
+        if (entry.detailUrl == null || entry.detailUrl.trim().isEmpty()) {
+            throw new IOException("LeviMC did not provide version details for this project.");
+        }
+
+        String[] packageParts = entry.id.split("/");
+        if (packageParts.length < 3 || !"github.com".equalsIgnoreCase(packageParts[0])) {
+            throw new IOException("This project's release host is not supported for direct downloads.");
+        }
+        String owner = packageParts[1];
+        String repository = packageParts[2];
+
+        JSONObject project;
+        try {
+            project = new JSONObject(fetchUrl(entry.detailUrl, MAX_INDEX_BYTES, false));
+        } catch (JSONException error) {
+            throw new IOException("LeviMC returned invalid project version metadata.", error);
+        }
+        JSONArray versions = project.optJSONArray("versions");
+        if (versions == null || versions.length() == 0) {
+            throw new IOException("LeviMC has not published any downloadable versions for this project.");
+        }
+
+        JSONObject selectedVersion = null;
+        for (int i = 0; i < versions.length(); i++) {
+            JSONObject candidate = versions.optJSONObject(i);
+            if (candidate != null && hasAndroidClientVariant(candidate.optJSONObject("variants"))) {
+                selectedVersion = candidate;
+                break;
+            }
+        }
+        if (selectedVersion == null) {
+            throw new IOException("No published version declares an Android ARM64 client package.");
+        }
+
+        String version = selectedVersion.optString("version", "").trim();
+        String releaseUrl = selectedVersion.optString("releaseUrl", "").trim();
+        String tag = releaseTag(releaseUrl);
+        if (version.isEmpty() || tag.isEmpty()) {
+            throw new IOException("LeviMC's version metadata does not contain a usable GitHub release tag.");
+        }
+
+        String apiUrl = "https://api.github.com/repos/" + owner + "/" + repository
+                + "/releases/tags/" + tag;
+        JSONObject release;
+        try {
+            release = new JSONObject(fetchUrl(apiUrl, MAX_INDEX_BYTES, true));
+        } catch (JSONException error) {
+            throw new IOException("GitHub returned invalid release metadata.", error);
+        }
+        JSONArray assets = release.optJSONArray("assets");
+        if (assets == null || assets.length() == 0) {
+            throw new IOException("The Android-compatible release has no attached downloadable files.");
+        }
+
+        List<ReleaseAsset> result = new ArrayList<>();
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.optJSONObject(i);
+            if (asset == null) continue;
+            String name = asset.optString("name", "").trim();
+            String downloadUrl = asset.optString("browser_download_url", "").trim();
+            if (name.isEmpty() || downloadUrl.isEmpty() || !isAndroidPackageAsset(name)) continue;
+            result.add(new ReleaseAsset(name, downloadUrl, version, asset.optLong("size", 0L)));
+        }
+        if (result.isEmpty()) {
+            throw new IOException("This Android release does not contain a recognised .mcmod or ZIP package.");
+        }
+        result.sort(Comparator.comparing((ReleaseAsset asset) -> asset.name, String.CASE_INSENSITIVE_ORDER));
+        return result;
+    }
+
+    private static boolean hasAndroidClientVariant(JSONObject variants) {
+        if (variants == null) return false;
+        Iterator<String> names = variants.keys();
+        while (names.hasNext()) {
+            JSONArray builds = variants.optJSONArray(names.next());
+            if (builds == null) continue;
+            for (int i = 0; i < builds.length(); i++) {
+                JSONObject build = builds.optJSONObject(i);
+                if (build == null) continue;
+                if ("client".equalsIgnoreCase(build.optString("side", ""))
+                        && "android-arm64".equalsIgnoreCase(build.optString("platform", ""))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String releaseTag(String releaseUrl) throws IOException {
+        if (releaseUrl == null || releaseUrl.trim().isEmpty()) return "";
+        try {
+            String path = new URL(releaseUrl).getPath();
+            String marker = "/releases/tag/";
+            int index = path.indexOf(marker);
+            if (index < 0) return "";
+            String encodedTag = path.substring(index + marker.length());
+            int slash = encodedTag.indexOf('/');
+            if (slash >= 0) encodedTag = encodedTag.substring(0, slash);
+            return URLDecoder.decode(encodedTag, "UTF-8");
+        } catch (Exception error) {
+            throw new IOException("LeviMC returned an invalid release URL.", error);
+        }
+    }
+
+    private static boolean isAndroidPackageAsset(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.contains("windows") || lower.contains("win-x64")
+                || lower.contains("win-arm") || lower.contains("linux")
+                || lower.contains("darwin") || lower.contains("macos")) {
+            return false;
+        }
+        return lower.endsWith(".mcmod") || lower.endsWith(".zip")
+                || lower.endsWith(".mcmodpack");
+    }
+
+    private static String fetchUrl(String address, int limit, boolean githubApi) throws IOException {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(address).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(20000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", githubApi ? "application/vnd.github+json" : "application/json");
+            connection.setRequestProperty("User-Agent", "IceClient-Android/0.9.18");
+            if (githubApi) connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                if (githubApi && status == 404) {
+                    throw new IOException("No published GitHub release was found for the Android-compatible version.");
+                }
+                if (githubApi && status == 403) {
+                    throw new IOException("GitHub temporarily limited release lookups. Try again later.");
+                }
+                throw new IOException("Release server returned HTTP " + status + ".");
+            }
+            try (InputStream input = connection.getInputStream()) {
+                return readLimited(input, limit);
+            }
+        } catch (IOException error) {
+            throw new IOException("Could not resolve the LeviMC download: " + error.getMessage(), error);
+        } finally {
+            if (connection != null) connection.disconnect();
         }
     }
 

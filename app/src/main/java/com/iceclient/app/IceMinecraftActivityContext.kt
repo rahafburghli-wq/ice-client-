@@ -1,8 +1,11 @@
 package com.iceclient.app
 
 import android.content.Context
+import android.content.ContentResolver
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.content.res.AssetManager
 import android.content.res.Resources
 import java.io.File
@@ -34,12 +37,14 @@ internal class IceMinecraftActivityContext(
 
     override fun getApplicationContext(): Context = hostApplication
     override fun getPackageName(): String = IceMinecraftRuntime.GAME_PACKAGE
+    override fun getApplicationInfo(): ApplicationInfo = hostApplication.applicationInfo
+    override fun getContentResolver(): ContentResolver = gameContext.contentResolver
     override fun getClassLoader(): ClassLoader = gameContext.classLoader
     override fun getAssets(): AssetManager = gameContext.assets
     override fun getResources(): Resources = gameContext.resources
     override fun getPackageCodePath(): String = gameContext.packageCodePath
     override fun getPackageResourcePath(): String = gameContext.packageResourcePath
-    override fun getPackageManager() = hostApplication.packageManager
+    override fun getPackageManager(): PackageManager = gameContext.packageManager
 
     override fun getFilesDir(): File = gameFiles
     override fun getCacheDir(): File = gameCache
