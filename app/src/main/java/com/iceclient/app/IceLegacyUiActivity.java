@@ -1,7 +1,5 @@
 package com.iceclient.app;
 
-import com.iceclient.app.runtime.BedrockRuntimeAdapter;
-import com.iceclient.app.runtime.LeviBedrockRuntimeAdapter;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -57,10 +55,10 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Ice-owned landscape client shell. The Bedrock runtime is intentionally
- * separate; this Activity contains no third-party launcher classes or code.
+ * Ice-owned landscape client screens preserved during the Kotlin migration.
+ * Minecraft is opened through Android's normal package launch API.
  */
-public final class MainActivity extends Activity {
+public class IceLegacyUiActivity extends Activity {
     private static final String PREFS = "ice_cleanroom_preferences";
     private static final String KEY_THEME = "theme";
     private static final String KEY_PAGE = "last_page";
@@ -551,15 +549,10 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
-    private void showLauncherModeDialog(LeviBedrockRuntimeAdapter runtime) {
-        boolean minecraftDetected = !MinecraftAppLauncher.findInstalled(this).isEmpty();
-        String message = minecraftDetected
-                ? runtime.getAvailabilityMessage()
-                : "Minecraft Bedrock is not installed on this device yet.";
-        message += "\n\nYou can still use Ice now: browse LeviMC, explore module settings, sign in, and manage imported content. To play inside Ice, install a supported official Minecraft release using an account that owns the game.";
+    private void showLauncherModeDialog() {
         new AlertDialog.Builder(this)
-                .setTitle(minecraftDetected ? "Minecraft launch needs attention" : "Ice Client is ready")
-                .setMessage(message)
+                .setTitle("Minecraft is not installed")
+                .setMessage("Ice is ready to use. You can browse LeviMC, configure modules, sign in, and manage imported files. To play, install the official Minecraft Bedrock or Preview app with an account that owns the game.")
                 .setPositiveButton("OPEN LEVIMC", (dialog, which) -> changePage("LEVI_MC"))
                 .setNeutralButton("VIEW MODULES", (dialog, which) -> changePage("MODULES"))
                 .setNegativeButton("CLOSE", null)
@@ -567,23 +560,35 @@ public final class MainActivity extends Activity {
     }
 
     private void launchMinecraft() {
-        LeviBedrockRuntimeAdapter runtime = new LeviBedrockRuntimeAdapter(this);
-        if (!runtime.isAvailable()) {
-            showLauncherModeDialog(runtime);
+        List<MinecraftAppLauncher.Installation> installed = MinecraftAppLauncher.findInstalled(this);
+        if (installed.isEmpty()) {
+            showLauncherModeDialog();
             return;
         }
+        if (installed.size() == 1) {
+            openMinecraftInstallation(installed.get(0));
+            return;
+        }
+        String[] choices = new String[installed.size()];
+        for (int i = 0; i < installed.size(); i++) {
+            MinecraftAppLauncher.Installation item = installed.get(i);
+            choices[i] = item.label + "  ·  " + item.versionName;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Choose Minecraft")
+                .setItems(choices, (dialog, which) -> openMinecraftInstallation(installed.get(which)))
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
 
-        runtime.launch(this, (state, detail) -> runOnUiThread(() -> {
-            if (state == BedrockRuntimeAdapter.State.RUNNING) {
-                Toast.makeText(this, "Minecraft is starting inside Ice.", Toast.LENGTH_SHORT).show();
-            } else if (state == BedrockRuntimeAdapter.State.FAILED) {
-                showIceInfoDialog("ICE GAME RUNTIME", "Minecraft could not start",
-                        detail == null || detail.trim().isEmpty()
-                                ? "The Bedrock runtime could not start Minecraft."
-                                : detail,
-                        "OK");
-            }
-        }));
+    private void openMinecraftInstallation(MinecraftAppLauncher.Installation installation) {
+        try {
+            MinecraftAppLauncher.launch(this, installation);
+        } catch (RuntimeException error) {
+            showIceInfoDialog("MINECRAFT LAUNCH", "Could not open Minecraft",
+                    error.getMessage() == null ? "Android could not open the selected Minecraft app." : error.getMessage(),
+                    "OK");
+        }
     }
 
     private void renderLeviMc() {
@@ -950,11 +955,9 @@ public final class MainActivity extends Activity {
         addTo(gameInfo, label("Minecraft Bedrock", 14, theme.text, true), 0, 0, 0, dp(3));
         addTo(gameInfo, label(minecraftInstallDescription(), 8, theme.muted, false), 0, 0, 0, dp(5));
         boolean minecraftAvailable = !MinecraftAppLauncher.findInstalled(this).isEmpty();
-        LeviBedrockRuntimeAdapter bedrockRuntime = new LeviBedrockRuntimeAdapter(this);
-        boolean minecraftReady = bedrockRuntime.isAvailable();
+        boolean minecraftReady = minecraftAvailable;
         String installState = minecraftReady
-                ? "●  Ready · Google Play install verified"
-                : minecraftAvailable ? "●  Installed · launch check needed"
+                ? "●  Installed · ready to open"
                 : "●  Minecraft not detected · launcher mode";
         gameInfo.addView(label(installState, 8, 0xFFFFC27A, true));
         installDetails.addView(gameInfo, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -1589,9 +1592,12 @@ public final class MainActivity extends Activity {
     }
 
     private boolean isSafeZipArchive(File file) {
-        if (NativeCore.isAvailable()) {
-            return NativeCore.validateArchive(file, MAX_LIBRARY_FILE_BYTES, MAX_ZIP_ENTRIES);
+        if (NativeCore.isAvailable()
+                && NativeCore.validateArchive(file, MAX_LIBRARY_FILE_BYTES, MAX_ZIP_ENTRIES)) {
+            return true;
         }
+        // Java remains the compatibility fallback for unsupported ZIP variants
+        // and devices where the native library is unavailable.
         return isSafeZipArchiveJava(file);
     }
 
@@ -1778,10 +1784,10 @@ public final class MainActivity extends Activity {
         LinearLayout about = card();
         rowTitle(about, "PROJECT STATUS", "ANDROID ALPHA");
         addTo(about, label("Ice has its own app shell, design system, themes and module catalogue. It does not use LeviLauncher or Xelo source code.", 9, theme.muted, false), 0, dp(8), 0, dp(8));
-        rowTitle(about, "RUST NATIVE CORE", NativeCore.isAvailable() ? "ACTIVE · ARM64" : "JAVA FALLBACK");
-        addTo(about, label("Ice uses an ARM64 Rust library through JNI for bounded archive inspection. Large file imports are checked on a background thread so the launcher UI can remain responsive. Other ABIs use the Java fallback.", 9, theme.muted, false), 0, dp(7), 0, dp(8));
-        rowTitle(about, "IN-APP BEDROCK RUNTIME", "NOT CONNECTED");
-        addTo(about, label("The Rust core is not the Bedrock game engine and does not provide an in-game FPS boost yet. The version-specific runtime loader and tested in-game bridge are still under development. No external Minecraft Activity or display-over-other-apps permission is used by this build.", 9, theme.muted, false), 0, dp(7), 0, 0);
+        rowTitle(about, "KOTLIN + C++ FOUNDATION", NativeCore.isAvailable() ? "NATIVE CORE ACTIVE" : "JAVA FALLBACK");
+        addTo(about, label("Ice now has a Kotlin launcher Activity and an Android NDK C++ library through JNI. The C++ core performs bounded ZIP-header and path inspection; the existing Ice screen layer is being migrated without changing its appearance.", 9, theme.muted, false), 0, dp(7), 0, dp(8));
+        rowTitle(about, "IN-GAME NATIVE MODS", "NOT CONNECTED");
+        addTo(about, label("The C++ library inside the launcher cannot hook a separate Minecraft app. Actual Android HUDs and game hooks need a compatible in-process Android Preloader host and version-matched native mod packages. Ice does not claim in-game hooks or FPS gains yet.", 9, theme.muted, false), 0, dp(7), 0, 0);
         add(about, 0, 0, 0, dp(7));
     }
 

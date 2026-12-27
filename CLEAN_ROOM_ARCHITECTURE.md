@@ -1,44 +1,41 @@
-# Ice Client — Clean-Room Android Architecture
+# Ice Client — Kotlin + C++ Architecture
 
 ## Source boundary
 
-Ice keeps its own launcher UI, navigation, themes, file library, and LeviMC catalogue. The Bedrock runtime uses the pinned `LiteLDev/LeviLauncher-Android` source submodule under Apache License 2.0. The Pojav Controls dependency retains its separate LGPL-3.0 license and NOTICE. The player must install and own the official Google Play Minecraft app; Ice does not bundle a Minecraft APK or proprietary game assets.
+Ice owns its Android launcher, navigation, visual design, themes, file library, LeviMC catalogue, authentication flow, and native code. This branch intentionally has no LeviLauncher source submodule, copied runtime, Rust crate, or Pojav Controls dependency.
 
-## Implemented launcher features
+The existing Ice UI is preserved through a temporary Java compatibility base class beneath the Kotlin launcher Activity. This is a migration bridge for Ice-owned screens only; it keeps the current layout and behavior stable while screens are moved to Kotlin incrementally.
 
-- Ice-owned landscape Activity, dark glass dashboard, large touch navigation, header controls and status footer.
-- Original voxel hero image and 18 selectable presets, including Aurora, Ender, Nether, Sakura, Abyss, Amethyst, Desert, Cyber and Galaxy. Each preset has its own full-app color palette and artwork preview.
-- Searchable module catalogue with five presentation layouts.
-- Local haptic and keep-awake preferences.
-- Quick Tools for accounts, world import/export and cache cleanup.
+## Android application layer — Kotlin
 
-## Accounts
+- Kotlin Activity is the Android manifest entry point.
+- Kotlin/JVM is the target language for navigation, settings, authentication, file access, import/export, and module presentation.
+- Existing Ice-owned Java screens, catalogues and authentication remain during migration so the original client look does not regress.
+- The app launches only an already-installed official Minecraft/Preview package through Android's normal package manager.
 
-- Local profile labels are saved in SharedPreferences and selectable.
-- Microsoft/Xbox authentication is not integrated. A secure account flow requires an Ice-owned OAuth client registration, redirect setup and Xbox Live authentication handling. No password capture form is permitted.
+## Native layer — C++
 
-## File library
+- Android NDK + CMake build libice_core.so.
+- Kotlin calls the C++ library using JNI.
+- The first C++ workload checks ZIP central-directory metadata, file-entry names, entry counts, and expanded-size limits. Java remains a fallback for unsupported archive variants.
+- This library is loaded by Ice itself; it is not injected into Minecraft and does not claim gameplay hooks or an FPS benefit.
 
-- Android Storage Access Framework for selecting import sources and export destinations.
-- Private Ice library folders for worlds, resource packs and LeviPacks.
-- Accepted extensions: `.mcworld` / `.zip`, `.mcpack` / `.mcaddon` / `.zip`, and `.levipack`.
-- Archive validation and path checks before storing; no archive content is extracted or executed.
-- File export streams a staged archive to a user-selected destination.
-- Cache cleanup does not touch the Ice library.
+## In-game native mods
 
-## Bedrock runtime
+Android native mods use the Android Preloader SDK and its pl:: API, not the Windows LeviLamina mod runtime. A native mod has a lifecycle (load, enable, disable, unload); game hooks and runtime UI are registered while enabled and removed when disabled.
 
-- Play prepares the official installed release with LeviLauncher's Android runtime pipeline, including the Mojang GameActivity host, loading screen, ARM64 library extraction, native dependency loader, version checks and game Activity lifecycle.
-- The Minecraft Activity runs inside Ice's process. The runtime continues to validate the official Google Play installation; Ice does not bypass Minecraft licensing or include game binaries.
-- An Ice-branded in-game button is attached to the Minecraft Activity's own decor view. It opens an Ice panel without requesting Android's system-overlay permission.
-- On game exit, the runtime returns to Ice's MainActivity rather than opening LeviLauncher's launcher UI.
-- The build must pass CI compilation and archive checks; physical launch testing on a device is still required.
-- Pack activation, world access/export and Ice-specific module hooks still require their own implementation and validation.
+Ice still needs its own version-compatible in-process Preloader host and game Activity integration before C++ HUDs, keybinds, or hooks can work inside Minecraft. The current separate-app Play action cannot share Ice's process or load Ice's launcher library into Minecraft. Imported LeviPacks are inspected as data and never executed by the launcher.
 
-## LeviMC and external package inspection
+## Compatibility
 
-The LeviMC page reads the official v4 JSON catalogue into an Ice-native searchable/filterable list, with cached offline fallback and package details. It does not open the external website as the main browsing surface. The archive inspector recognizes supported LeviLauncher Preloader manifests and basic LIP lip.toml metadata. It validates Android ARM64 ELF headers and reads module configuration schemas, but it does not resolve LIP dependencies, install package contents into a game instance, load native libraries or activate mods.
+- Minimum Android API: 28.
+- Build ABIs: arm64-v8a and armeabi-v7a.
+- Target Android API: 35.
+- Bedrock game versions are not claimed supported by the launcher-side native library. Native mod compatibility will be declared per Preloader/game build once the in-process host exists.
 
-## Module status contract
+## Security and licensing
 
-The module catalogue is a roadmap inventory, not proof of game integration. Bedrock-dependent entries remain marked as requiring the Bedrock runtime. No module switch may imply an in-game effect until a real implementation has been connected and tested.
+- No Minecraft APK or proprietary Minecraft native library is bundled.
+- No Minecraft purchase or install-source validation is bypassed.
+- Imported archives are validated and held in Ice's private file library; pack code is not loaded or executed.
+- MinecraftAuth is retained as a separately licensed dependency; see THIRD_PARTY_NOTICES.md.

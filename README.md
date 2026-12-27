@@ -1,52 +1,29 @@
-# Ice Client — Clean-Room Android
+# Ice Client — Kotlin + C++ Android
 
-Ice is an original Android-first Minecraft Bedrock client project. The `ice-cleanroom-android` branch uses Ice-owned source and does not clone or inherit LeviLauncher or Xelo Client code.
+Ice is an independent, Android-first Minecraft Bedrock companion client. This branch establishes the Kotlin + C++ architecture while retaining the existing Ice visual design.
 
-## Launcher
+## What is in this branch
 
-- Landscape-first dark navy neon/glass dashboard based on the Ice Client reference layout.
-- Larger left navigation buttons with 43dp touch height.
-- Hero landscape banner, a Play button that opens an already-installed official Minecraft Bedrock or Preview app, and Android/device status footer.
-- Built-in LeviMC catalogue screen with live API loading, offline cache, search, popularity/recent sorting, Android ARM64/client filtering and native project details.
-- Quick Tools and Featured Themes are kept off Home; all themes remain in Theme Studio.
-- Five selectable module-menu layouts and twenty persistent themes.
-- All secondary pages share a theme-aware hero banner, glass-panel card system and accent styling with Home.
-- The navigation rail uses single-line icon/label rows, a restrained selected outline and immersive landscape presentation.
-- Immersive system bars use null-safe decor-view flags rather than accessing WindowInsetsController before the Activity decor view is ready.
-- Theme accents update primary buttons, page banners, card highlights and navigation selection consistently.
+- Kotlin Android launcher Activity and Gradle Kotlin plugin.
+- Original Ice landscape interface, navy glass panels, icy-blue accents, hero art, navigation, theme artwork, and module pages retained during the language migration.
+- The previous Ice screen controller remains as a temporary Java compatibility base. It is Ice-owned code, not code imported from another launcher; its screens will be migrated to Kotlin incrementally to avoid visual regressions.
+- C++17 Android NDK library built with CMake and exposed through JNI.
+- C++ native ZIP central-directory validation with Java fallback for unsupported ZIP variants and devices.
+- Android ARM64 and ARMv7 builds.
+- Ice-owned LeviMC catalogue, module catalogue, theme system, file library, and Microsoft device-code authentication remain part of the app.
 
-## Accounts
+## Minecraft launch behavior
 
-- Local Ice profile labels can be added and selected. They do not authenticate with Microsoft.
-- Accounts is reachable from the sidebar and a Sign in shortcut in the header.
-- Microsoft sign-in uses MinecraftAuth 5.0.2 with the official Bedrock Android application configuration. Ice shows a dedicated device-code screen, then completes the Xbox profile and Minecraft Bedrock certificate exchange after approval.
-- The full serialized Bedrock auth manager is encrypted using Android Keystore AES-GCM. No custom app-registration ID or Microsoft password entry is required.
+The Play button opens an already-installed official Minecraft Bedrock or Preview application using Android's package manager. It does not copy or embed another launcher's runtime, inject libraries into a separate app, bypass Google Play checks, or claim that Minecraft is running inside Ice. The user must install and own the official game.
 
-## Files and imports
+## Native code and in-game mods
 
-- Android Storage Access Framework import and export pickers.
-- World archives: `.mcworld` or `.zip`.
-- Resource packs: `.mcpack`, `.mcaddon` or `.zip`.
-- Behavior packs: `.mcpack`, `.mcaddon` or `.zip`.
-- LeviPacks: `.levipack` archives.
-- Each staged file has its own Export and confirmed Delete actions. The Delete control is enabled and removes only the selected file directly inside its Ice library category.
-- LeviPack import accepts .levipack, .mcmod, .mcmodpack and ZIP archives. The inspector recognizes Android Preloader manifests, reads config schemas, checks Android ARM64 ELF entry headers and recognizes basic lip.toml package metadata. It never executes an imported library.
-- Imports are staged and checked on a background thread. ARM64 builds use Ice's Rust JNI core to validate ZIP headers, entry paths, entry counts and expanded-size limits; other ABIs retain the Java validator. Files remain in Ice's private library and can be exported to a user-selected folder.
-- Temporary cache can be cleared without deleting imported library files.
+The libice_core.so library in this branch belongs to the Ice launcher process. Its current native feature is archive inspection; it does not provide FPS improvements or game hooks.
 
-## Rust native core
+Actual Android in-game mods require an in-process native mod loader. LeviMC documents Android native mods through the Preloader SDK and its pl:: API, including a mod lifecycle for registering and removing hooks. Ice's own compatible Preloader host, version matching, game startup and unload lifecycle still need to be integrated. A C++ library packaged only inside the launcher cannot hook a separate Minecraft process.
 
-- A Rust `cdylib` is compiled for Android `arm64-v8a` and called through a small JNI boundary.
-- The first native workload is bounded ZIP archive inspection for world, resource-pack and LeviPack imports.
-- Android screens and Android system APIs remain Java-based; this avoids a risky UI rewrite that would not automatically make the launcher faster.
-- This native helper is not the Bedrock runtime and does not claim an in-game FPS improvement. Native runtime/game workloads can be moved into Rust as they are implemented and benchmarked.
+Until that integration is implemented and tested, Ice module toggles and imported LeviPacks remain configuration/catalogue features and are not presented as active in-game mods.
 
-## Runtime and module status
+## Build
 
-The imported files are stored by Ice; they are not yet installed into Minecraft's private data. Importing a world/pack into the Ice library is not the same as activating it in Bedrock. Direct Minecraft data access and exporting a live world require the version-specific in-app Bedrock runtime/file bridge, which is not implemented yet. The Play button is reserved for the in-client runtime. It no longer opens the separate Minecraft app as a workaround. The isolated game-instance loader, in-process Bedrock Activity bridge, target-version native runtime and startup/recovery path still need to be integrated. Ice does not request display-over-other-apps permission.
-
-Navigation now reuses the existing app shell and only redraws the selected page; profile and module-layout changes also avoid rebuilding the whole launcher. Theme changes intentionally rebuild the shell so colors update everywhere. The module catalogue is still a roadmap inventory. Bedrock-dependent modules remain unavailable until connected to a tested Ice runtime.
-
-## Third-party authentication library
-
-Ice uses the unmodified MinecraftAuth 5.0.2 library under LGPL-3.0-or-later. See `THIRD_PARTY_NOTICES.md` and `licenses/MinecraftAuth-LGPL-3.0.txt` for attribution and license terms.
+GitHub Actions builds the debug APK for arm64-v8a and armeabi-v7a, runs local unit tests, checks the APK package identity, and verifies the C++ library is packaged.
