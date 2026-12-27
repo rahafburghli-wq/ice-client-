@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ice-kotlin-cpp
+      - ice-inclient-host
   workflow_dispatch:
 
 permissions:
@@ -48,6 +49,9 @@ jobs:
           unzip -t "$APK"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_core.so"
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libice_core.so"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libminecraftpe.so"
+          unzip -l "$APK" | grep -F "lib/armeabi-v7a/libminecraftpe.so"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F "com.mojang.minecraftpe.MainActivity"
           if unzip -l "$APK" | grep -E 'lib(preloader|gxcore)\.so'; then
             echo "Unexpected external runtime library found in Ice APK."
             exit 1
@@ -56,7 +60,7 @@ jobs:
       - name: Upload Ice Client APK
         uses: actions/upload-artifact@v4
         with:
-          name: IceClient-Kotlin-Cpp-Android
+          name: IceClient-InClient-Host-Experimental
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
