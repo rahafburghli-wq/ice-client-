@@ -69,8 +69,6 @@ internal class IceMinecraftActivityContext(
     override fun getDir(name: String, mode: Int): File {
         return File(hostApplication.filesDir, "minecraft-host/dirs/${name.replace('/', '_')}").apply {
             mkdirs()
-            setReadable(true, true)
-            if (mode and Context.MODE_PRIVATE != 0) setWritable(true, true)
         }
     }
 

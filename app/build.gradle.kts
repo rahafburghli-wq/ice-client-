@@ -40,6 +40,11 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // Keep the Ice-owned NativeActivity entry forwarder in the app's
+            // nativeLibraryDir so Android can resolve the declared lib_name.
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "META-INF/DEPENDENCIES"
         }
