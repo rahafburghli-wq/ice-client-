@@ -36,6 +36,6 @@ Ice still needs its own version-compatible in-process Preloader host and game Ac
 ## Security and licensing
 
 - No Minecraft APK or proprietary Minecraft native library is bundled.
-- No Minecraft purchase or install-source validation is bypassed.
+- Ice does not perform Google Play Store installer-source or ownership verification. Minecraft's own in-game licensing behavior is left untouched.
 - Imported archives are validated and held in Ice's private file library; pack code is not loaded or executed.
 - MinecraftAuth is retained as a separately licensed dependency; see THIRD_PARTY_NOTICES.md.
