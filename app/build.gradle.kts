@@ -58,6 +58,8 @@ kotlin {
 }
 
 dependencies {
+    // GameActivity extends AppCompatActivity; Ice owns the Activity theme resources.
+    implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("net.raphimc:MinecraftAuth:5.0.2")
     implementation("com.google.code.gson:gson:2.13.2")
     implementation("net.lenni0451.commons:httpclient:1.9.2")
