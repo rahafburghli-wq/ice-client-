@@ -1,7 +1,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use eframe::egui::{
-    self, Align, Color32, FontId, Layout, RichText, CornerRadius, Stroke, Vec2,
+    self, Align, Color32, Layout, RichText, CornerRadius, Stroke, Vec2,
 };
 use jni::{
     jni_sig, jni_str,
@@ -11,7 +11,7 @@ use jni::{
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::Path,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -284,7 +284,7 @@ impl IceClientApp {
         visuals.selection.bg_fill = p.accent.gamma_multiply(0.6);
         visuals.selection.stroke = Stroke::new(1.0, Color32::WHITE);
         ctx.set_visuals(visuals);
-        ctx.style_mut(|style| {
+        ctx.global_style_mut(|style| {
             style.spacing.item_spacing = Vec2::new(10.0, 9.0);
             style.visuals.window_corner_radius = CornerRadius::same(16);
         });
@@ -589,17 +589,18 @@ impl eframe::App for IceClientApp {
         eframe::set_value(storage, eframe::APP_KEY, &self.saved);
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.apply_theme(ctx);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.apply_theme(&ctx);
         if self.saved.page == Page::LeviMc && !self.catalog_started {
-            self.begin_catalog_load(ctx);
+            self.begin_catalog_load(&ctx);
         }
         let p = palette(self.saved.theme_index);
 
-        egui::TopBottomPanel::top("ice_header")
-            .exact_height(66.0)
+        egui::Panel::top("ice_header")
+            .exact_size(66.0)
             .frame(egui::Frame::new().fill(p.background).inner_margin(egui::Margin::symmetric(16, 8)))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.label(RichText::new("❄").size(31.0).strong().color(p.accent));
                     ui.vertical(|ui| {
@@ -614,11 +615,11 @@ impl eframe::App for IceClientApp {
                 });
             });
 
-        egui::SidePanel::left("ice_navigation")
-            .exact_width(158.0)
+        egui::Panel::left("ice_navigation")
+            .exact_size(158.0)
             .resizable(false)
             .frame(egui::Frame::new().fill(p.background).inner_margin(egui::Margin::symmetric(10, 8)))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.add_space(5.0);
                 for page in Page::ALL {
                     let selected = self.saved.page == page;
@@ -641,12 +642,12 @@ impl eframe::App for IceClientApp {
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(p.background).inner_margin(egui::Margin::symmetric(12, 8)))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     match self.saved.page {
                         Page::Home => self.show_home(ui, p),
                         Page::Modules => self.show_modules(ui, p),
-                        Page::LeviMc => self.show_catalog(ui, ctx, p),
+                        Page::LeviMc => self.show_catalog(ui, &ctx, p),
                         Page::Accounts => self.show_accounts(ui, p),
                         Page::Themes => self.show_themes(ui, p),
                         Page::Files => self.show_files(ui, p),
