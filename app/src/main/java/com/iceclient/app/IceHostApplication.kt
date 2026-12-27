@@ -29,6 +29,49 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         private const val TAG = "IceMinecraftHost"
         @Volatile
         private var hostRuntime: HostRuntime? = null
+        @Volatile
+        private var hostApplication: IceHostApplication? = null
+
+        @JvmStatic
+        fun recordHostStage(stage: String) {
+            val app = hostApplication ?: return
+            try {
+                app.getSharedPreferences("ice_host_state", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_host_stage", stage)
+                    .putLong("last_host_stage_time", System.currentTimeMillis())
+                    .commit()
+            } catch (error: Throwable) {
+                Log.e(TAG, "Could not persist host stage: $stage", error)
+            }
+        }
+
+        @JvmStatic
+        fun recordHostFailure(stage: String, error: Throwable) {
+            val app = hostApplication ?: return
+            try {
+                val report = buildString {
+                    append("Ice Minecraft host failure\n")
+                    append("Stage: ").append(stage).append('\n')
+                    append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
+                    append("Android: ").append(Build.VERSION.RELEASE)
+                        .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
+                    append("Process: ").append(Application.getProcessName()).append('\n')
+                    append("Time: ").append(System.currentTimeMillis()).append("\n\n")
+                    append(Log.getStackTraceString(error))
+                }
+                val saved = app.getSharedPreferences("ice_host_state", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_host_stage", stage)
+                    .putString("last_host_error", error.message ?: error.javaClass.name)
+                    .putString("last_host_crash_report", report)
+                    .putLong("last_host_crash_time", System.currentTimeMillis())
+                    .commit()
+                if (!saved) Log.e(TAG, "SharedPreferences commit failed while recording $stage")
+            } catch (recordError: Throwable) {
+                Log.e(TAG, "Could not persist host failure from $stage", recordError)
+            }
+        }
 
         @JvmStatic
         fun requireGameClassLoader(): ClassLoader {
@@ -45,10 +88,14 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         super.onCreate()
         if (!isGameProcess) return
 
+        hostApplication = this
+        recordHostStage("application.onCreate")
         try {
             installCrashRecorder()
+            recordHostStage("application.crash_recorder_installed")
             initializeGameProcess()
             registerActivityLifecycleCallbacks(this)
+            recordHostStage("application.lifecycle_callbacks_registered")
             getSharedPreferences("ice_host_state", Context.MODE_PRIVATE)
                 .edit()
                 .putLong("last_host_started_at", System.currentTimeMillis())
@@ -77,12 +124,14 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
                     append("Time: ").append(System.currentTimeMillis()).append("\n\n")
                     append(Log.getStackTraceString(error))
                 }
-                getSharedPreferences("ice_host_state", Context.MODE_PRIVATE)
+                val saved = getSharedPreferences("ice_host_state", Context.MODE_PRIVATE)
                     .edit()
                     .putString("last_host_crash_report", report)
-                    .putString("last_host_error", error.message ?: error.javaClass.simpleName)
+                    .putString("last_host_error", error.message ?: error.javaClass.name)
+                    .putString("last_host_stage", "uncaught_exception:" + thread.name)
                     .putLong("last_host_crash_time", System.currentTimeMillis())
-                    .apply()
+                    .commit()
+                if (!saved) Log.e(TAG, "Crash report SharedPreferences commit failed")
                 Log.e(TAG, "Captured Minecraft host Java crash report", error)
             } catch (recordError: Throwable) {
                 Log.e(TAG, "Could not persist Minecraft host crash report", recordError)
@@ -96,7 +145,9 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
     }
 
     private fun initializeGameProcess() {
+        recordHostStage("runtime.inspect_installed_game")
         val prepared = IceMinecraftRuntime.inspectInstalledGame(this, IceMinecraftRuntime.GAME_PACKAGE)
+        recordHostStage("runtime.game_preflight_complete")
         val hostInfo = super.getApplicationInfo()
         val gameInfo = ApplicationInfo(prepared.applicationInfo).apply {
             // The Activity belongs to Ice's process, so writable files are stored in
@@ -108,7 +159,9 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
 
         // Load Ice's small JNI context bridge. GameActivity/NativeActivity resolves
         // Minecraft's native library through the installed game's class loader.
+        recordHostStage("runtime.load_ice_jni_bridge")
         IceMinecraftNative.ensureLoaded()
+        recordHostStage("runtime.ice_jni_bridge_loaded")
 
         hostRuntime = HostRuntime(
             gameContext = prepared.packageContext,
@@ -118,6 +171,7 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             versionName = prepared.versionName
         )
         Thread.currentThread().contextClassLoader = prepared.activityClassLoader
+        recordHostStage("runtime.class_loader_ready")
     }
 
     override fun getClassLoader(): ClassLoader {
@@ -179,6 +233,7 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             return
         }
 
+        recordHostStage("activity.on_pre_created")
         try {
             val activityContext = IceMinecraftActivityContext(
                 base = activity.baseContext,
@@ -188,6 +243,7 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             if (!IceMinecraftNative.bindActivityContext(activity, activityContext)) {
                 throw IllegalStateException("Android did not allow Ice to attach the Minecraft resource context.")
             }
+            recordHostStage("activity.context_bound")
             val gameActivityInfo = runtime.gameContext.packageManager.getActivityInfo(
                 android.content.ComponentName(
                     IceMinecraftRuntime.GAME_PACKAGE,
@@ -205,13 +261,11 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             } else {
                 Log.w(TAG, "Minecraft does not declare an Activity or application theme.")
             }
+            recordHostStage("activity.theme_applied")
             Log.i(TAG, "Preparing game Activity classLoader=${runtime.classLoader} nativeLibrary=${runtime.nativeLibraryPath}")
         } catch (error: Throwable) {
             Log.e(TAG, "Could not prepare Minecraft Activity context", error)
-            getSharedPreferences("ice_host_state", Context.MODE_PRIVATE)
-                .edit()
-                .putString("last_host_error", error.message ?: error.javaClass.simpleName)
-                .apply()
+            recordHostFailure("activity.on_pre_created", error)
             activity.finish()
         }
     }

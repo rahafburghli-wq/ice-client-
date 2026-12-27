@@ -177,8 +177,11 @@ public class IceLegacyUiActivity extends Activity {
                 }
                 String javaReport = getSharedPreferences("ice_host_state", MODE_PRIVATE)
                         .getString("last_host_crash_report", "");
+                String lastStage = getSharedPreferences("ice_host_state", MODE_PRIVATE)
+                        .getString("last_host_stage", "");
                 String lastError = getSharedPreferences("ice_host_state", MODE_PRIVATE)
                         .getString("last_host_error", "");
+                if (!lastStage.isEmpty()) report.append("Last launch stage: ").append(lastStage).append('\n');
                 if (!lastError.isEmpty()) report.append("Last host error: ").append(lastError).append('\n');
                 if (!javaReport.isEmpty()) report.append("\n").append(javaReport);
                 report.append("\n\nCopy this report and send it to Ice support so the launch failure can be traced.");

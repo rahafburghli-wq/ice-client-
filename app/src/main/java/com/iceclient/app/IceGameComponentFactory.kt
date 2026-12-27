@@ -20,20 +20,24 @@ class IceGameComponentFactory : AppComponentFactory() {
             return super.instantiateActivity(classLoader, className, intent)
         }
 
-        val gameClassLoader = IceHostApplication.requireGameClassLoader()
-        val activityClass = Class.forName(className, true, gameClassLoader)
-        if (!Activity::class.java.isAssignableFrom(activityClass)) {
-            throw InstantiationException("$className is not an Android Activity")
-        }
+        IceHostApplication.recordHostStage("component_factory.begin")
+        try {
+            val gameClassLoader = IceHostApplication.requireGameClassLoader()
+            IceHostApplication.recordHostStage("component_factory.class_initialization")
+            val activityClass = Class.forName(className, true, gameClassLoader)
+            IceHostApplication.recordHostStage("component_factory.class_initialized")
+            if (!Activity::class.java.isAssignableFrom(activityClass)) {
+                throw InstantiationException("$className is not an Android Activity")
+            }
 
-        return try {
             val constructor = activityClass.getDeclaredConstructor()
             constructor.isAccessible = true
-            constructor.newInstance() as Activity
-        } catch (error: ReflectiveOperationException) {
-            val failure = InstantiationException("Unable to create the installed Minecraft Activity: ${error.message}")
-            failure.initCause(error)
-            throw failure
+            val activity = constructor.newInstance() as Activity
+            IceHostApplication.recordHostStage("component_factory.activity_instantiated")
+            return activity
+        } catch (error: Throwable) {
+            IceHostApplication.recordHostFailure("component_factory.instantiate_activity", error)
+            throw error
         }
     }
 }
