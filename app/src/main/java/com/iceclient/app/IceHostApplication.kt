@@ -67,7 +67,6 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             // Ice's sandbox. We do not read or alter Minecraft's private app data.
             dataDir = hostInfo.dataDir
             deviceProtectedDataDir = hostInfo.deviceProtectedDataDir
-            credentialProtectedDataDir = hostInfo.credentialProtectedDataDir
             uid = hostInfo.uid
         }
 

@@ -33,7 +33,6 @@ internal class IceMinecraftActivityContext(
         ApplicationInfo(gameApplicationInfo).apply {
             dataDir = hostApplication.applicationInfo.dataDir
             deviceProtectedDataDir = hostApplication.applicationInfo.deviceProtectedDataDir
-            credentialProtectedDataDir = hostApplication.applicationInfo.credentialProtectedDataDir
             uid = hostApplication.applicationInfo.uid
         }
     }
