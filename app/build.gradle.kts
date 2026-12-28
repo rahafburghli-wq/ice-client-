@@ -29,8 +29,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 35
-        versionName = "0.9.23-no-discord-shim"
+        versionCode = 36
+        versionName = "0.9.24-no-discord"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
 
         ndk {
@@ -60,7 +60,7 @@ android {
         jniLibs {
             // Preserve Levi gxcore's appended ZIP payload. AGP's ELF strip step
             // otherwise truncates this data even though it is outside ELF sections.
-            keepDebugSymbols += listOf("**/libgxcore.so", "**/libice_social_stub.so")
+            keepDebugSymbols += listOf("**/libgxcore.so", "**/libice_core.so")
             useLegacyPackaging = true
         }
         resources {
