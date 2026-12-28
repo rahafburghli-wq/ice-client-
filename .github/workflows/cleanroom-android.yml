@@ -87,7 +87,7 @@ jobs:
             else
               echo "No AndroidX AppCompat R class inside this AAR classes.jar"
             fi
-            echo "===== All generated R jars containing AndroidX AppCompat R$id ====="
+            echo "===== All generated jars containing AndroidX AppCompat R.id classes ====="
             while IFS= read -r candidate; do
               if jar tf "$candidate" | grep -Fq 'androidx/appcompat/R$id.class'; then
                 echo "Found in: $candidate"
