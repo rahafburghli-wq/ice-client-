@@ -12,6 +12,7 @@ android {
         // Keep Ice/AppCompat resource IDs distinct from Minecraft (normally 0x7f).
         // minSdk 28 is Android 9+, which supports app package IDs above 0x7f.
         additionalParameters += listOf("--package-id", "0x80")
+        // The clean CI diagnostic prints the linked package and generated R-class IDs.
     }
 
     buildTypes {
