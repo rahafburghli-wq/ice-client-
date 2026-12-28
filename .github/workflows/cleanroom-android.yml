@@ -67,8 +67,10 @@ jobs:
           APP_R_JAR="$(find app/build/intermediates -type f -name 'R.jar' -print -quit)"
           if [ -n "$APP_R_JAR" ]; then
             echo "Application R.jar: $APP_R_JAR"
+            jar tf "$APP_R_JAR" | grep -E '(^|/)R(\\$id)?\\.class$|androidx/appcompat/R' | head -100 || true
             javap -classpath "$APP_R_JAR" -constants 'com.iceclient.app.R$id' || true
             javap -classpath "$APP_R_JAR" -constants 'com.iceclient.app.R$style' | grep -E 'IceMinecraftHostTheme|class|interface' || true
+            javap -classpath "$APP_R_JAR" -constants 'androidx.appcompat.R$id' || true
           else
             echo "No generated R.jar found under app/build/intermediates"
             find app/build/intermediates -type f -iname '*R*jar' -print || true
@@ -79,11 +81,19 @@ jobs:
           if [ -n "$APPCOMPAT_AAR" ]; then
             echo "AppCompat AAR: $APPCOMPAT_AAR"
             unzip -p "$APPCOMPAT_AAR" classes.jar > "$RUNNER_TEMP/appcompat-classes.jar"
+            unzip -p "$APPCOMPAT_AAR" R.txt 2>/dev/null | grep -E 'id action_bar_activity_content|layout abc_screen_simple' || true
             if jar tf "$RUNNER_TEMP/appcompat-classes.jar" | grep -Fq 'androidx/appcompat/R'; then
               javap -classpath "$RUNNER_TEMP/appcompat-classes.jar" -constants 'androidx.appcompat.R$id' || true
             else
               echo "No AndroidX AppCompat R class inside this AAR classes.jar"
             fi
+            echo "===== All generated R jars containing AndroidX AppCompat R$id ====="
+            while IFS= read -r candidate; do
+              if jar tf "$candidate" | grep -Fq 'androidx/appcompat/R$id.class'; then
+                echo "Found in: $candidate"
+                javap -classpath "$candidate" -constants 'androidx.appcompat.R$id' || true
+              fi
+            done < <(find app/build/intermediates app/build/generated -type f -name '*.jar' 2>/dev/null)
           else
             echo "AppCompat AAR not found in the Gradle dependency cache"
           fi
