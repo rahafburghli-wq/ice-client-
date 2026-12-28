@@ -4,6 +4,7 @@ import android.content.res.AssetManager
 import android.os.Bundle
 import java.io.File
 import com.mojang.minecraftpe.MainActivity as LeviMinecraftMainActivity
+import org.levimc.launcher.preloader.PreloaderInput
 
 /**
  * Ice-owned Activity based on LeviLauncher's Java GameActivity bridge.
@@ -29,10 +30,12 @@ class IceMinecraftActivity : LeviMinecraftMainActivity() {
         IceHostApplication.installMinecraftAssets(runtime.assetManager)
         configureMinecraftFirebase(runtime)
         setTheme(R.style.IceMinecraftHostTheme)
+        PreloaderInput.prepareRuntime()
 
         IceHostApplication.recordHostStage("activity.super_onCreate.begin")
         try {
             super.onCreate(savedInstanceState)
+            PreloaderInput.setActivity(this)
             IceHostApplication.recordHostStage("activity.super_onCreate.complete")
         } catch (error: Throwable) {
             IceHostApplication.recordHostFailure("activity.super_onCreate_failed", error)
@@ -98,6 +101,7 @@ class IceMinecraftActivity : LeviMinecraftMainActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        PreloaderInput.clearActivity()
         preparedRuntime = null
         IceHostApplication.clearMinecraftAssets()
         IceHostApplication.recordHostStage("activity.onDestroy")
