@@ -2,7 +2,7 @@ name: Build Ice Client (Android)
 
 on:
   push:
-    branches: [main]
+    branches: [main, clawz-integration]
   workflow_dispatch:
 
 permissions:
@@ -57,7 +57,7 @@ jobs:
 
       - name: Install Android build tools
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          sdkmanager "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
       - name: Apply Ice branding
         run: python3 scripts/brand_ice.py "$GITHUB_WORKSPACE/xelo"
@@ -83,8 +83,9 @@ jobs:
           echo "Upstream commit: a810750f22bd11f5b02c5ec1ca0cd4fe852443cd" >> xelo/ICE_BUILD_ORIGIN.txt
           echo "Ice modification date: 2026-12-25" >> xelo/ICE_BUILD_ORIGIN.txt
           find xelo -type d -name build -prune -exec rm -rf {} +
-          zip -qr dist/IceClient-Corresponding-Source.zip xelo \
-            -x 'xelo/.git/*' 'xelo/**/.git/*' 'xelo/.gradle/*' 'xelo/**/.gradle/*'
+          zip -qr dist/IceClient-Corresponding-Source.zip xelo clawz \
+            -x 'xelo/.git/*' 'xelo/**/.git/*' 'xelo/.gradle/*' 'xelo/**/.gradle/*' \
+               'clawz/.git/*' 'clawz/**/.git/*' 'clawz/.gradle/*' 'clawz/**/.gradle/*' 'clawz/**/build/*'
 
       - name: Upload Ice Android APK
         uses: actions/upload-artifact@v4
