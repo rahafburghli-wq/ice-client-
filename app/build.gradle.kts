@@ -14,6 +14,7 @@ android {
         additionalParameters += listOf("--package-id", "0x80")
         // The clean CI diagnostic prints the linked package and generated R-class IDs.
         // Keep this link-time package byte fixed so the clean CI diagnostic can compare APK and R constants.
+        // Also print host-generated AndroidX AppCompat R constants for the classloader comparison.
     }
 
     buildTypes {
