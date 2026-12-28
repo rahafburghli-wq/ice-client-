@@ -40,6 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           LEVI="vendor/LeviLauncher-Android"
+          test -f "$LEVI/LICENSE"
           git -C "$LEVI" submodule update --init --recursive app/src/main/cpp/preloader
           PRELOADER_SHA="$(git -C "$LEVI/app/src/main/cpp/preloader" rev-parse HEAD)"
           test "$PRELOADER_SHA" = "cc08b40a31471d3e2dedb267f5f17b28da2b0604"
@@ -50,7 +51,7 @@ jobs:
           cp "$LEVI/app/src/main/jniLibs/arm64-v8a/libPlayFabMultiplayer.so" app/src/main/jniLibs/arm64-v8a/
           test "$(git hash-object app/src/main/jniLibs/arm64-v8a/libgxcore.so)" = "7f838c2c63785862074f6700288322ae76e1806a"
           test "$(git hash-object app/src/main/jniLibs/arm64-v8a/libPlayFabMultiplayer.so)" = "7e203f47ce7726803b6fdfb9e49ab9ce34ee4402"
-          echo "Prepared Levi native preloader/runtime libraries; no Levi Java StoreFactory module is included."
+          echo "Prepared pinned Levi native preloader and runtime libraries; no Levi Java StoreFactory module is included."
 
       - name: Set up Gradle 8.14.3
         uses: gradle/gradle-build-action@v3
@@ -58,6 +59,7 @@ jobs:
           gradle-version: "8.14.3"
 
       - name: Clean unit tests and build APK without build cache
+        shell: bash
         run: |
           rm -rf app/build
           gradle --stop || true
@@ -72,84 +74,61 @@ jobs:
           test -s "$APK"
           test -x "$AAPT2"
 
-          echo "===== AAPT2 path ====="
-          echo "$AAPT2"
-
-          echo "===== aapt2 dump resources: package declarations ====="
+          echo "===== AAPT2 package declarations ====="
           "$AAPT2" dump resources "$APK" > "$RUNNER_TEMP/aapt2-resources.txt"
           grep -E "Package name=|Package .*id=" "$RUNNER_TEMP/aapt2-resources.txt" | head -40 || true
 
-          echo "===== aapt2 dump resources: AppCompat target entries ====="
+          echo "===== AppCompat resource entries ====="
           grep -n -C 3 -E "action_bar_activity_content|abc_screen_simple" "$RUNNER_TEMP/aapt2-resources.txt" || true
 
           echo "===== Generated application R classes ====="
           APP_R_JAR="$(find app/build/intermediates -type f -name 'R.jar' -print -quit)"
           if [ -n "$APP_R_JAR" ]; then
             echo "Application R.jar: $APP_R_JAR"
-            jar tf "$APP_R_JAR" | grep -E '(^|/)R(\\$id)?\\.class$|androidx/appcompat/R' | head -100 || true
             javap -classpath "$APP_R_JAR" -constants 'com.iceclient.app.R$id' || true
             javap -classpath "$APP_R_JAR" -constants 'com.iceclient.app.R$style' | grep -E 'IceMinecraftHostTheme|class|interface' || true
             javap -classpath "$APP_R_JAR" -constants 'androidx.appcompat.R$id' || true
           else
-            echo "No generated R.jar found under app/build/intermediates"
-            find app/build/intermediates -type f -iname '*R*jar' -print || true
+            echo "No generated R.jar found"
+            exit 1
           fi
 
-          echo "===== AndroidX AppCompat dependency R class ====="
+          echo "===== AndroidX AppCompat AAR R constants ====="
           APPCOMPAT_AAR="$(find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.appcompat/appcompat/1.8.0" -type f -name '*.aar' -print -quit)"
-          if [ -n "$APPCOMPAT_AAR" ]; then
-            echo "AppCompat AAR: $APPCOMPAT_AAR"
-            unzip -p "$APPCOMPAT_AAR" classes.jar > "$RUNNER_TEMP/appcompat-classes.jar"
-            unzip -p "$APPCOMPAT_AAR" R.txt 2>/dev/null | grep -E 'id action_bar_activity_content|layout abc_screen_simple' || true
-            if jar tf "$RUNNER_TEMP/appcompat-classes.jar" | grep -Fq 'androidx/appcompat/R'; then
-              javap -classpath "$RUNNER_TEMP/appcompat-classes.jar" -constants 'androidx.appcompat.R$id' || true
-            else
-              echo "No AndroidX AppCompat R class inside this AAR classes.jar"
-            fi
-            echo "===== All generated jars containing AndroidX AppCompat R.id classes ====="
-            while IFS= read -r candidate; do
-              if jar tf "$candidate" | grep -Fq 'androidx/appcompat/R$id.class'; then
-                echo "Found in: $candidate"
-                javap -classpath "$candidate" -constants 'androidx.appcompat.R$id' || true
-              fi
-            done < <(find app/build/intermediates app/build/generated -type f -name '*.jar' 2>/dev/null)
-          else
-            echo "AppCompat AAR not found in the Gradle dependency cache"
-          fi
+          test -n "$APPCOMPAT_AAR"
+          unzip -p "$APPCOMPAT_AAR" R.txt 2>/dev/null | grep -E 'id action_bar_activity_content|layout abc_screen_simple' || true
+          echo "===== AppCompat diagnostic complete ====="
 
-      - name: Validate APK and native libraries
+      - name: Validate APK, native libraries, and licensing constraints
+        shell: bash
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.iceclient.app'"
+
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.iceclient.app'"
           unzip -t "$APK"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_core.so"
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libice_core.so"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F "com.mojang.minecraftpe.MainActivity"
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -F "com.mojang.minecraftpe.MainActivity"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libpreloader.so"
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libpreloader.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libgxcore.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libPlayFabMultiplayer.so"
-          if "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" | grep -F "com.android.vending.CHECK_LICENSE"; then
+
+          if "$AAPT" dump permissions "$APK" | grep -F "com.android.vending.CHECK_LICENSE"; then
             echo "Unexpected Google Play license verification permission in APK"
             exit 1
           fi
 
-          echo "Checking packaged DEX for Levi StubStore or fake license-response implementation"
+          echo "Checking packaged DEX for a bundled Levi StubStore/fake license-response implementation"
           while IFS= read -r dex; do
             if unzip -p "$APK" "$dex" | strings | grep -E "com/mojang/minecraftpe/store/StubStore|hasVerifiedLicense|receivedLicenseResponse"; then
               echo "Unexpected stub store/license-response implementation bundled in Ice APK"
               exit 1
             fi
           done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex$')
-      - name: Upload Ice Client APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: IceClient-Levi-Native-Host-Experimental
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-)
 
       - name: Upload Ice Client APK
         uses: actions/upload-artifact@v4
