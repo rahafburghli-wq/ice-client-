@@ -322,7 +322,7 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
                 "($hostThemeName); Minecraft theme=0x${Integer.toHexString(gameThemeId)}"
         )
 
-        check((contentId ushr 24) and 0xff == 0x80) {
+        check(((contentId ushr 24) and 0xff) == 0x80) {
             "AppCompat content ID was not linked into Ice's 0x80 resource package: " +
                 "0x${Integer.toHexString(contentId)}"
         }
@@ -395,11 +395,10 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
 
         recordHostStage("activity.on_pre_created")
         try {
-            // GameActivity's AppCompat classes and generated R IDs come from the
-            // installed Minecraft APK's class loader. Its theme must therefore be
-            // created against Minecraft's Resources, not Ice's separately compiled
-            // AppCompat resources. Rebind the base Context first, then apply the exact
-            // theme resource declared for Minecraft's own MainActivity.
+            // The replacement Context exposes the merged Ice (0x80) + Minecraft
+            // (0x7f) Resources table, so AppCompat and GameActivity resolve IDs
+            // against the same combined table. The merged Theme starts with Ice's
+            // AppCompat parent and then applies Minecraft's declared styles.
             val minecraftActivityTheme = runtime.mergedResources.newTheme().apply {
                 // Start with Ice's AppCompat parent theme from package ID 0x80,
                 // then layer Minecraft's own application and Activity styles (0x7f).
