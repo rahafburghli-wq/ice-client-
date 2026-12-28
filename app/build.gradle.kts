@@ -14,6 +14,14 @@ android {
         additionalParameters += listOf("--package-id", "0x80")
     }
 
+    buildTypes {
+        getByName("debug") {
+            // Keep AppCompat layouts and IDs intact in the experimental host APK.
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+    }
+
     defaultConfig {
         applicationId = "com.iceclient.app"
         minSdk = 28
