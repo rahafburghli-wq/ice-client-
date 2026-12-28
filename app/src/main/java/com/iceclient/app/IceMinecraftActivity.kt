@@ -77,7 +77,7 @@ class IceMinecraftActivity : LeviMinecraftMainActivity() {
         return File(directory, name)
     }
 
-    override fun getInternalStoragePath(): String = getDataDir().absolutePath
+    override fun getInternalStoragePath(): String = getFilesDir().absolutePath
 
     override fun getExternalStoragePath(): String =
         (getExternalFilesDir(null) ?: getFilesDir()).absolutePath
@@ -100,8 +100,8 @@ class IceMinecraftActivity : LeviMinecraftMainActivity() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
         PreloaderInput.clearActivity()
+        super.onDestroy()
         preparedRuntime = null
         IceHostApplication.clearMinecraftAssets()
         IceHostApplication.recordHostStage("activity.onDestroy")
