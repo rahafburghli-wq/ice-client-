@@ -178,8 +178,12 @@ internal object IceMinecraftGameRuntime {
         System.load(fmod.absolutePath)
         if (mediaDecoder != null) System.load(mediaDecoder.absolutePath)
         if (mallocRedirect != null) System.load(mallocRedirect.absolutePath)
-        System.load(minecraft.absolutePath)
 
+        // Do not attach libminecraftpe.so to Ice's class loader. The official
+        // Minecraft MainActivity is instantiated from Minecraft's package class
+        // loader, and GameActivity resolves android.app.lib_name from that loader.
+        // The manifest names "minecraftpe", so GameActivity will load the engine
+        // from Minecraft's installed nativeLibraryDir under the correct loader.
         if (shouldLoadPlayFab && !initializeBundledSdk) {
             System.loadLibrary("PlayFabMultiplayer")
         }
