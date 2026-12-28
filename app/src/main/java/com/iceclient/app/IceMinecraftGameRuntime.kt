@@ -137,7 +137,14 @@ internal object IceMinecraftGameRuntime {
         val mallocRedirect = if (initializeBundledSdk) {
             stageLibrary(nativeDir, sourceApks, abi, "libMallocRedirect.so", outputDir)
         } else null
-        val minecraft = stageLibrary(nativeDir, sourceApks, abi, "libminecraftpe.so", outputDir)
+        // Keep the engine at the exact installed-package path that GameActivity's
+        // Minecraft class loader will resolve from its native library search path.
+        val installedMinecraft = File(nativeDir, "libminecraftpe.so")
+        val minecraft = if (installedMinecraft.isFile && installedMinecraft.canRead() && installedMinecraft.length() > 0L) {
+            installedMinecraft.canonicalFile
+        } else {
+            stageLibrary(nativeDir, sourceApks, abi, "libminecraftpe.so", outputDir)
+        }
 
         val gxcore = File(context.applicationInfo.nativeLibraryDir, "libgxcore.so")
         if (useNativeLibraryBundle && (!gxcore.isFile || gxcore.length() <= 0L)) {
