@@ -190,9 +190,11 @@ Java_com_iceclient_app_NativeCore_nativeValidateArchivePath(
 
 
 /**
- * Android calls this before NativeActivity.onCreate to attach the game's
- * resource/class-loader Context. Keep this JNI bridge in libice_core; it does
- * not load or modify Minecraft's native library.
+ * Android applies the manifest theme before Activity pre-create callbacks.
+ * Rebinding the Activity Context alone leaves ContextThemeWrapper.mTheme
+ * cached with Ice's original Resources. Replace the base Context and clear
+ * both cached theme fields so the subsequent Activity.setTheme() initializes
+ * a fresh Theme from the replacement (Minecraft) Context.
  */
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_iceclient_app_IceMinecraftNative_bindActivityContext(
@@ -204,21 +206,48 @@ Java_com_iceclient_app_IceMinecraftNative_bindActivityContext(
 
     jclass wrapperClass = env->FindClass("android/content/ContextWrapper");
     if (wrapperClass == nullptr) {
-        env->ExceptionClear();
+        if (env->ExceptionCheck()) env->ExceptionClear();
         return JNI_FALSE;
     }
 
     jfieldID baseField = env->GetFieldID(
         wrapperClass, "mBase", "Landroid/content/Context;");
     if (baseField == nullptr) {
-        env->ExceptionClear();
+        if (env->ExceptionCheck()) env->ExceptionClear();
         env->DeleteLocalRef(wrapperClass);
         return JNI_FALSE;
     }
 
     env->SetObjectField(activity, baseField, replacementContext);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        env->DeleteLocalRef(wrapperClass);
+        return JNI_FALSE;
+    }
+    env->DeleteLocalRef(wrapperClass);
+
+    jclass themeWrapperClass = env->FindClass("android/view/ContextThemeWrapper");
+    if (themeWrapperClass == nullptr) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        return JNI_FALSE;
+    }
+
+    jfieldID themeField = env->GetFieldID(
+        themeWrapperClass,
+        "mTheme",
+        "Landroid/content/res/Resources$Theme;");
+    jfieldID themeResourceField = env->GetFieldID(
+        themeWrapperClass, "mThemeResource", "I");
+    if (themeField == nullptr || themeResourceField == nullptr) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        env->DeleteLocalRef(themeWrapperClass);
+        return JNI_FALSE;
+    }
+
+    env->SetObjectField(activity, themeField, nullptr);
+    env->SetIntField(activity, themeResourceField, 0);
     const bool failed = env->ExceptionCheck();
     if (failed) env->ExceptionClear();
-    env->DeleteLocalRef(wrapperClass);
+    env->DeleteLocalRef(themeWrapperClass);
     return failed ? JNI_FALSE : JNI_TRUE;
 }
