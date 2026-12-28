@@ -29,8 +29,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 32
-        versionName = "0.9.20-levi-native"
+        versionCode = 33
+        versionName = "0.9.21-gxcore-fix"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
 
         ndk {
