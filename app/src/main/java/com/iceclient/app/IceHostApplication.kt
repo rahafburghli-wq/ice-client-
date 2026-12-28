@@ -170,7 +170,6 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             uid = hostInfo.uid
             // GameActivity's android.app.lib_name resolves from Ice's nativeLibraryDir.
             nativeLibraryDir = hostInfo.nativeLibraryDir
-            secondaryNativeLibraryDir = hostInfo.secondaryNativeLibraryDir
         }
 
         // Load Ice's small JNI context bridge. GameActivity/NativeActivity resolves
