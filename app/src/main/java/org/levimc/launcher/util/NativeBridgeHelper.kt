@@ -34,6 +34,10 @@ object NativeBridgeHelper {
         if (gxcoreLoaded) return
         synchronized(this) {
             if (gxcoreLoaded) return
+            // GxCore's optional social ABI imports are provided by Ice's own
+            // ARM64 core. Load that real library first so Android resolves gxcore's
+            // DT_NEEDED entry without the Discord Social SDK.
+            System.loadLibrary("ice_core")
             System.loadLibrary("gxcore")
             gxcoreLoaded = true
         }
