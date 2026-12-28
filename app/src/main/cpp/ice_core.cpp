@@ -190,11 +190,9 @@ Java_com_iceclient_app_NativeCore_nativeValidateArchivePath(
 
 
 /**
- * Android applies the manifest theme before Activity pre-create callbacks.
- * Rebinding the Activity Context alone leaves ContextThemeWrapper.mTheme
- * cached with Ice's original Resources. Replace the base Context and clear
- * both cached theme fields so the subsequent Activity.setTheme() initializes
- * a fresh Theme from the replacement (Minecraft) Context.
+ * Android calls this before the game's Activity onCreate to attach the
+ * installed Minecraft package Context. Theme replacement is performed through
+ * the public ContextThemeWrapper API in Kotlin after this base-context handoff.
  */
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_iceclient_app_IceMinecraftNative_bindActivityContext(
@@ -219,35 +217,8 @@ Java_com_iceclient_app_IceMinecraftNative_bindActivityContext(
     }
 
     env->SetObjectField(activity, baseField, replacementContext);
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
-        env->DeleteLocalRef(wrapperClass);
-        return JNI_FALSE;
-    }
-    env->DeleteLocalRef(wrapperClass);
-
-    jclass themeWrapperClass = env->FindClass("android/view/ContextThemeWrapper");
-    if (themeWrapperClass == nullptr) {
-        if (env->ExceptionCheck()) env->ExceptionClear();
-        return JNI_FALSE;
-    }
-
-    jfieldID themeField = env->GetFieldID(
-        themeWrapperClass,
-        "mTheme",
-        "Landroid/content/res/Resources$Theme;");
-    jfieldID themeResourceField = env->GetFieldID(
-        themeWrapperClass, "mThemeResource", "I");
-    if (themeField == nullptr || themeResourceField == nullptr) {
-        if (env->ExceptionCheck()) env->ExceptionClear();
-        env->DeleteLocalRef(themeWrapperClass);
-        return JNI_FALSE;
-    }
-
-    env->SetObjectField(activity, themeField, nullptr);
-    env->SetIntField(activity, themeResourceField, 0);
     const bool failed = env->ExceptionCheck();
     if (failed) env->ExceptionClear();
-    env->DeleteLocalRef(themeWrapperClass);
+    env->DeleteLocalRef(wrapperClass);
     return failed ? JNI_FALSE : JNI_TRUE;
 }
