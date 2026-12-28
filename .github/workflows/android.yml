@@ -32,6 +32,14 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      - name: Checkout Clawz Android port
+        uses: actions/checkout@v7
+        with:
+          repository: rahafburghli-wq/Clawz-client-android-
+          ref: android-port
+          path: clawz
+          fetch-depth: 1
+
       - name: Replace legacy loader with LeviMC Android Preloader
         run: |
           set -euo pipefail
@@ -59,8 +67,19 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
+      - name: Build and bundle Clawz Android AAR
+        run: |
+          set -euo pipefail
+          chmod +x xelo/gradlew
+          xelo/gradlew --no-daemon -p clawz :clawz-android:assembleRelease
+          mkdir -p xelo/app/libs
+          cp clawz/clawz-android/build/outputs/aar/clawz-android-release.aar xelo/app/libs/clawz-android-release.aar
+
       - name: Apply Ice branding
         run: python3 scripts/brand_ice.py "$GITHUB_WORKSPACE/xelo"
+
+      - name: Integrate Clawz into the Minecraft host Activity
+        run: python3 scripts/integrate_clawz.py "$GITHUB_WORKSPACE/xelo"
 
       - name: Configure Android SDK path
         working-directory: xelo
