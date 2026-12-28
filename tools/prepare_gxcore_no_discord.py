@@ -17,10 +17,10 @@ import zipfile
 from pathlib import Path
 
 ORIGINAL_GXCORE_GIT_BLOB_SHA1 = "7f838c2c63785862074f6700288322ae76e1806a"
-PATCHED_GXCORE_SHA256 = "2c7e1055c3ddd08b86b2e9d8e5490d755434366917230f1a902a7ae7c0caccb9"
+PATCHED_GXCORE_SHA256 = "3ea47cdf2e74c93b1dcef607b6180c84be3cd52ad643a98b8b0e2dfa99971763"
 GXCORE_SIZE = 11_003_116
 SDK_DEPENDENCY = "libdiscord_partner_sdk.so"
-ICE_STUB_DEPENDENCY = "libice_social_stub.so"
+ICE_ABI_PROVIDER = "libice_core.so"
 EXPECTED_IMPORT_COUNT = 536
 EMBEDDED_LIBRARIES = {
     "lib/libMediaDecoders_Android.so": "408eaa5f1cbb31c48b8c9ed66f08cd48fe2864a69203aac24c32037c5fc4d668",
@@ -161,7 +161,7 @@ def prepare(gxcore: Path, assembly: Path):
     if len(matches) != 1:
         raise ElfError(f"Expected exactly one {SDK_DEPENDENCY} dependency, found {len(matches)}")
     _, start, end = matches[0]
-    replacement = ICE_STUB_DEPENDENCY.encode("ascii")
+    replacement = ICE_ABI_PROVIDER.encode("ascii")
     if len(replacement) > end - start:
         raise ElfError("Replacement dependency name is too long for safe in-place patching")
     patched = bytearray(original)
@@ -170,53 +170,60 @@ def prepare(gxcore: Path, assembly: Path):
     if sha256(patched) != PATCHED_GXCORE_SHA256:
         raise ElfError("Patched gxcore hash differs from the reviewed expected output")
     deps = [x[0] for x in dynamic_dependencies(patched)]
-    if SDK_DEPENDENCY in deps or deps.count(ICE_STUB_DEPENDENCY) != 1:
+    if SDK_DEPENDENCY in deps or deps.count(ICE_ABI_PROVIDER) != 1:
         raise ElfError(f"Unexpected patched DT_NEEDED list: {deps}")
     verify_archive(patched)
     imports = optional_imports(gxcore)
     gxcore.write_bytes(patched)
     generate_assembly(imports, assembly)
-    print(f"Removed native load dependency: {SDK_DEPENDENCY} -> {ICE_STUB_DEPENDENCY}")
+    print(f"Removed native load dependency: {SDK_DEPENDENCY} -> {ICE_ABI_PROVIDER}")
     print(f"Patched gxcore SHA-256: {sha256(patched)}")
     print(f"Generated {len(imports)} inert ARM64 ABI symbols")
     print("Verified embedded libmaesdk.so and media-decoder files are unchanged")
 
-def verify(gxcore: Path, stub: Path):
-    core_data, stub_data = gxcore.read_bytes(), stub.read_bytes()
+def verify(gxcore: Path, core: Path):
+    core_data, provider_data = gxcore.read_bytes(), core.read_bytes()
     if len(core_data) != GXCORE_SIZE or sha256(core_data) != PATCHED_GXCORE_SHA256:
         raise ElfError("Packaged gxcore does not match the reviewed patched binary")
     verify_archive(core_data)
     deps = [x[0] for x in dynamic_dependencies(core_data)]
-    if SDK_DEPENDENCY in deps or deps.count(ICE_STUB_DEPENDENCY) != 1:
+    if SDK_DEPENDENCY in deps or deps.count(ICE_ABI_PROVIDER) != 1:
         raise ElfError(f"Packaged gxcore still has an unexpected dependency: {deps}")
-    if dynamic_dependencies(stub_data):
-        raise ElfError("Ice ABI shim unexpectedly has external DT_NEEDED dependencies")
-    if "AArch64" not in subprocess.check_output(["readelf", "-h", str(stub)], text=True):
-        raise ElfError("Ice ABI shim is not an AArch64 ELF")
+
+    provider_deps = [x[0] for x in dynamic_dependencies(provider_data)]
+    if SDK_DEPENDENCY in provider_deps or ICE_ABI_PROVIDER in provider_deps:
+        raise ElfError(f"Ice native core has an unexpected social/self dependency: {provider_deps}")
+    if "AArch64" not in subprocess.check_output(["readelf", "-h", str(core)], text=True):
+        raise ElfError("Ice native core is not an AArch64 ELF")
+
     expected = set(optional_imports(gxcore))
+    provider_symbols = symbols(core)
     exported = {
-        s["name"] for s in symbols(stub)
+        s["name"] for s in provider_symbols
         if s["section"] != "UND" and s["binding"] == "GLOBAL"
         and s["type"] == "FUNC" and s["name"].startswith("Discord_")
     }
     if exported != expected:
         raise ElfError(
-            f"ABI export mismatch: missing={sorted(expected-exported)[:8]}, "
+            f"ABI export mismatch in Ice native core: missing={sorted(expected-exported)[:8]}, "
             f"extra={sorted(exported-expected)[:8]}"
         )
-    unresolved = [s["name"] for s in symbols(stub) if s["section"] == "UND" and s["name"]]
-    if unresolved:
-        raise ElfError(f"Ice ABI shim has unresolved symbols: {unresolved[:8]}")
-    print(f"Verified gxcore has no {SDK_DEPENDENCY} DT_NEEDED entry")
-    print(f"Verified Ice shim satisfies all {len(expected)} optional ABI imports")
-    print("Verified the shim has no external dependencies and the embedded ZIP remains intact")
+    unresolved_social = [
+        s["name"] for s in provider_symbols
+        if s["section"] == "UND" and s["name"].startswith("Discord_")
+    ]
+    if unresolved_social:
+        raise ElfError(f"Ice native core has unresolved social ABI imports: {unresolved_social[:8]}")
+    print(f"Verified gxcore depends on {ICE_ABI_PROVIDER}, not {SDK_DEPENDENCY}")
+    print(f"Verified Ice native core provides all {len(expected)} optional social ABI imports")
+    print("Verified the embedded gxcore ZIP remains intact; no Discord SDK binary is required")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("prepare", "verify"))
     parser.add_argument("--gxcore", type=Path, required=True)
     parser.add_argument("--assembly-output", type=Path)
-    parser.add_argument("--stub", type=Path)
+    parser.add_argument("--core", type=Path)
     args = parser.parse_args()
     try:
         if args.mode == "prepare":
@@ -224,9 +231,9 @@ def main():
                 parser.error("prepare requires --assembly-output")
             prepare(args.gxcore, args.assembly_output)
         else:
-            if args.stub is None:
-                parser.error("verify requires --stub")
-            verify(args.gxcore, args.stub)
+            if args.core is None:
+                parser.error("verify requires --core")
+            verify(args.gxcore, args.core)
     except (OSError, ValueError, ElfError, struct.error, subprocess.CalledProcessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
