@@ -53,7 +53,7 @@ jobs:
           test "$(git hash-object app/src/main/jniLibs/arm64-v8a/libPlayFabMultiplayer.so)" = "7e203f47ce7726803b6fdfb9e49ab9ce34ee4402"
           python3 tools/prepare_gxcore_no_discord.py prepare \
             --gxcore app/src/main/jniLibs/arm64-v8a/libgxcore.so \
-            --assembly-output app/src/main/cpp/ice_social_stub.S
+            --assembly-output app/src/main/cpp/ice_social_abi.S
           echo "Prepared pinned Levi native preloader and runtime libraries; no Levi Java StoreFactory module is included."
 
       - name: Set up Gradle 8.14.3
@@ -114,13 +114,13 @@ jobs:
           unzip -t "$APK"
 
           # Confirm the packaged gxcore no longer loads a Discord SDK library.
-          # The Ice-owned no-op shim only satisfies the optional imported ABI names.
+          # Ice's native core exports the unused optional ABI names; it does not implement Discord functionality.
           mkdir -p "$RUNNER_TEMP/ice-native-deps"
           unzip -p "$APK" lib/arm64-v8a/libgxcore.so > "$RUNNER_TEMP/ice-native-deps/libgxcore.so"
-          unzip -p "$APK" lib/arm64-v8a/libice_social_stub.so > "$RUNNER_TEMP/ice-native-deps/libice_social_stub.so"
+          unzip -p "$APK" lib/arm64-v8a/libice_core.so > "$RUNNER_TEMP/ice-native-deps/libice_core.so"
           python3 tools/prepare_gxcore_no_discord.py verify \
             --gxcore "$RUNNER_TEMP/ice-native-deps/libgxcore.so" \
-            --stub "$RUNNER_TEMP/ice-native-deps/libice_social_stub.so"
+            --core "$RUNNER_TEMP/ice-native-deps/libice_core.so"
 
           if unzip -Z1 "$APK" | grep -F "lib/arm64-v8a/libdiscord_partner_sdk.so"; then
             echo "Unexpected Discord SDK binary in the APK"
@@ -134,19 +134,19 @@ jobs:
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libpreloader.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libgxcore.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libPlayFabMultiplayer.so"
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_social_stub.so"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_core.so"
 
           # Inspect both ELFs and verify every non-platform DT_NEEDED dependency
           # is present in the APK's ARM64 native-library directory.
           mkdir -p "$RUNNER_TEMP/ice-native-deps"
-          for library in libgxcore.so libice_social_stub.so; do
+          for library in libgxcore.so libice_core.so; do
             unzip -p "$APK" "lib/arm64-v8a/$library" > "$RUNNER_TEMP/ice-native-deps/$library"
             readelf -h "$RUNNER_TEMP/ice-native-deps/$library" | grep -F "AArch64"
             echo "===== $library DT_NEEDED ====="
             readelf -d "$RUNNER_TEMP/ice-native-deps/$library" | grep "(NEEDED)" || true
             while IFS= read -r dependency; do
               case "$dependency" in
-                libc.so|libm.so|libdl.so|liblog.so|libandroid.so|libOpenSLES.so|libice_social_stub.so)
+                libc.so|libm.so|libdl.so|liblog.so|libandroid.so|libOpenSLES.so|libice_core.so)
                   ;;
                 *)
                   unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/$dependency" >/dev/null || {
