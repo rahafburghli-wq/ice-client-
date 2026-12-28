@@ -109,6 +109,12 @@ jobs:
 
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.iceclient.app'"
           unzip -t "$APK"
+          # libgxcore.so contains an appended ZIP (including libmaesdk.so) after
+          # the ELF image. Verify that AGP did not strip/truncate those bytes.
+          GXCORE_SHA="$(unzip -p "$APK" lib/arm64-v8a/libgxcore.so | git hash-object --stdin)"
+          GXCORE_SIZE="$(unzip -p "$APK" lib/arm64-v8a/libgxcore.so | wc -c | tr -d ' ')"
+          test "$GXCORE_SHA" = "7f838c2c63785862074f6700288322ae76e1806a"
+          test "$GXCORE_SIZE" = "11003116"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_core.so"
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libice_core.so"
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -F "com.mojang.minecraftpe.MainActivity"

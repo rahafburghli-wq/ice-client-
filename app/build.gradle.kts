@@ -58,8 +58,9 @@ android {
 
     packaging {
         jniLibs {
-            // Keep the Ice-owned NativeActivity entry forwarder in the app's
-            // nativeLibraryDir so Android can resolve the declared lib_name.
+            // Preserve Levi gxcore's appended ZIP payload. AGP's ELF strip step
+            // otherwise truncates this data even though it is outside ELF sections.
+            keepDebugSymbols += "**/libgxcore.so"
             useLegacyPackaging = true
         }
         resources {
