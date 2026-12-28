@@ -77,6 +77,8 @@ kotlin {
 dependencies {
     // LeviLauncher-compatible Java GameActivity bridge; no Play Store verification code is imported.
     implementation(project(":minecraft"))
+    // Ice subclasses the bridge MainActivity, so expose its GameActivity superclass at compile time.
+    implementation("androidx.games:games-activity:4.4.2")
     // GameActivity extends AppCompatActivity; Ice owns the Activity theme resources.
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("net.raphimc:MinecraftAuth:5.0.2")
