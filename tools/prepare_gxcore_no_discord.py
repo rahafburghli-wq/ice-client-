@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Remove gxcore's optional Discord SDK load dependency without shipping the SDK.
+"""Remove GxCore's optional Discord SDK load dependency without shipping the SDK.
 
-The pinned Levi gxcore is a closed, fixed AArch64 ELF followed by an embedded ZIP.
-This tool changes only its DT_NEEDED string and emits an Ice-owned no-op ABI shim.
-No Discord features, networking, or social integration are implemented.
+The pinned Levi GxCore is a closed AArch64 ELF followed by an embedded ZIP.
+This tool redirects its optional social ABI dependency to Ice's existing native
+core and adds inert exports for API functions that Ice never calls. It does not
+initialize Discord, perform network activity, or provide Discord features.
 """
 from __future__ import annotations
 import argparse
@@ -178,7 +179,7 @@ def prepare(gxcore: Path, assembly: Path):
     generate_assembly(imports, assembly)
     print(f"Removed native load dependency: {SDK_DEPENDENCY} -> {ICE_ABI_PROVIDER}")
     print(f"Patched gxcore SHA-256: {sha256(patched)}")
-    print(f"Generated {len(imports)} inert ARM64 ABI symbols")
+    print(f"Generated {len(imports)} optional ARM64 ABI exports for Ice core")
     print("Verified embedded libmaesdk.so and media-decoder files are unchanged")
 
 def verify(gxcore: Path, core: Path):
