@@ -195,12 +195,15 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         resources: Resources,
         prepared: IceMinecraftRuntime.PreparedGame
     ) {
+        val hostClassLoader = IceHostApplication::class.java.classLoader
+            ?: throw IllegalStateException("Ice host class loader is unavailable.")
+
         val activityClass = Class.forName(
             IceMinecraftRuntime.MAIN_ACTIVITY_CLASS,
             false,
             prepared.activityClassLoader
         )
-        val appCompatClass = Class.forName(
+        val gameAppCompatClass = Class.forName(
             "androidx.appcompat.app.AppCompatDelegateImpl",
             false,
             prepared.activityClassLoader
@@ -208,59 +211,122 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         val contentFrameClass = Class.forName(
             "androidx.appcompat.widget.ContentFrameLayout",
             false,
-            appCompatClass.classLoader
-        )
-        val appCompatIds = Class.forName(
-            "androidx.appcompat.R\$id",
-            false,
-            appCompatClass.classLoader
-        )
-        val appCompatLayouts = Class.forName(
-            "androidx.appcompat.R\$layout",
-            false,
-            appCompatClass.classLoader
+            gameAppCompatClass.classLoader
         )
 
-        val contentId = appCompatIds.getField("action_bar_activity_content").getInt(null)
-        val simpleLayoutId = appCompatLayouts.getField("abc_screen_simple").getInt(null)
-        val contentName = resources.getResourceName(contentId)
-        val layoutName = resources.getResourceName(simpleLayoutId)
+        // The Minecraft Activity resolves AppCompat through Minecraft's class loader.
+        // Ice's own generated R constants must be loaded separately from Ice's loader.
+        val gameAppCompatIds = Class.forName(
+            "androidx.appcompat.R\\$id",
+            false,
+            gameAppCompatClass.classLoader
+        )
+        val gameAppCompatLayouts = Class.forName(
+            "androidx.appcompat.R\\$layout",
+            false,
+            gameAppCompatClass.classLoader
+        )
+        val hostAppCompatIds = Class.forName(
+            "androidx.appcompat.R\\$id",
+            false,
+            hostClassLoader
+        )
+        val hostAppCompatLayouts = Class.forName(
+            "androidx.appcompat.R\\$layout",
+            false,
+            hostClassLoader
+        )
+
+        val gameContentId = gameAppCompatIds.getField("action_bar_activity_content").getInt(null)
+        val gameSimpleLayoutId = gameAppCompatLayouts.getField("abc_screen_simple").getInt(null)
+        val hostContentId = hostAppCompatIds.getField("action_bar_activity_content").getInt(null)
+        val hostSimpleLayoutId = hostAppCompatLayouts.getField("abc_screen_simple").getInt(null)
+
+        // Resolve Minecraft's IDs in both its original Resources and the merged table.
+        // A 0x7f ID here is expected: the class belongs to the installed Minecraft APK.
+        val gameContentName = prepared.packageContext.resources.getResourceName(gameContentId)
+        val mergedGameContentName = resources.getResourceName(gameContentId)
+        val gameLayoutName = prepared.packageContext.resources.getResourceName(gameSimpleLayoutId)
+        val mergedGameLayoutName = resources.getResourceName(gameSimpleLayoutId)
+
+        // Resolve Ice's generated IDs against the merged host + Minecraft Resources.
+        val hostContentName = resources.getResourceName(hostContentId)
+        val hostLayoutName = resources.getResourceName(hostSimpleLayoutId)
         val hostThemeId = R.style.IceMinecraftHostTheme
         val hostThemeName = resources.getResourceName(hostThemeId)
         val gameThemeId = prepared.activityInfo.theme.takeIf { it != 0 }
             ?: prepared.applicationInfo.theme
+        val gameThemeName = if (gameThemeId != 0) {
+            runCatching { resources.getResourceName(gameThemeId) }
+                .getOrElse { "unresolved:${it.javaClass.simpleName}" }
+        } else {
+            "none"
+        }
+
+        val gameActivityBaseClass = generateSequence(activityClass.superclass) { it.superclass }
+            .firstOrNull { it.name == "com.google.androidgamesdk.GameActivity" }
 
         Log.i(
             TAG,
             "ClassLoaders: MainActivity=${activityClass.classLoader}; " +
-                "AppCompatDelegateImpl=${appCompatClass.classLoader}; " +
-                "ContentFrameLayout=${contentFrameClass.classLoader}"
+                "GameActivity=${gameActivityBaseClass?.classLoader}; " +
+                "Minecraft AppCompatDelegateImpl=${gameAppCompatClass.classLoader}; " +
+                "Minecraft ContentFrameLayout=${contentFrameClass.classLoader}; " +
+                "Ice AppCompat R=${hostAppCompatIds.classLoader}; " +
+                "Minecraft AppCompat R=${gameAppCompatIds.classLoader}"
         )
         Log.i(
             TAG,
-            "Resource IDs: AppCompat content=0x${Integer.toHexString(contentId)} " +
-                "($contentName); AppCompat layout=0x${Integer.toHexString(simpleLayoutId)} " +
-                "($layoutName); Ice theme=0x${Integer.toHexString(hostThemeId)} " +
-                "($hostThemeName); Minecraft theme=0x${Integer.toHexString(gameThemeId)}"
+            "AppCompat resource IDs: Ice content=0x${Integer.toHexString(hostContentId)} " +
+                "($hostContentName); Ice layout=0x${Integer.toHexString(hostSimpleLayoutId)} " +
+                "($hostLayoutName); Minecraft content=0x${Integer.toHexString(gameContentId)} " +
+                "($gameContentName; merged=$mergedGameContentName); " +
+                "Minecraft layout=0x${Integer.toHexString(gameSimpleLayoutId)} " +
+                "($gameLayoutName; merged=$mergedGameLayoutName)"
+        )
+        Log.i(
+            TAG,
+            "Theme resources: Ice=0x${Integer.toHexString(hostThemeId)} ($hostThemeName); " +
+                "Minecraft=0x${Integer.toHexString(gameThemeId)} ($gameThemeName)"
         )
 
-        check(((contentId ushr 24) and 0xff) == 0x80) {
-            "AppCompat content ID was not linked into Ice's 0x80 resource package: " +
-                "0x${Integer.toHexString(contentId)}"
+        check(((hostContentId ushr 24) and 0xff) == 0x80) {
+            "Ice AppCompat content ID was not linked into package 0x80: " +
+                "0x${Integer.toHexString(hostContentId)}"
         }
-        check(((simpleLayoutId ushr 24) and 0xff) == 0x80) {
-            "AppCompat layout ID was not linked into Ice's 0x80 resource package: " +
-                "0x${Integer.toHexString(simpleLayoutId)}"
+        check(((hostSimpleLayoutId ushr 24) and 0xff) == 0x80) {
+            "Ice AppCompat layout ID was not linked into package 0x80: " +
+                "0x${Integer.toHexString(hostSimpleLayoutId)}"
         }
         check(((hostThemeId ushr 24) and 0xff) == 0x80) {
-            "Ice's AppCompat host theme was not linked into package ID 0x80: " +
+            "Ice host theme was not linked into package 0x80: " +
                 "0x${Integer.toHexString(hostThemeId)}"
         }
-        check(resources.getResourceEntryName(contentId) == "action_bar_activity_content") {
-            "AppCompat content ID resolved to an unexpected resource: $contentName"
+        check(resources.getResourceEntryName(hostContentId) == "action_bar_activity_content") {
+            "Ice AppCompat content ID resolved to an unexpected resource: $hostContentName"
         }
-        check(resources.getResourceEntryName(simpleLayoutId) == "abc_screen_simple") {
-            "AppCompat simple layout ID resolved to an unexpected resource: $layoutName"
+        check(resources.getResourceEntryName(hostSimpleLayoutId) == "abc_screen_simple") {
+            "Ice AppCompat layout ID resolved to an unexpected resource: $hostLayoutName"
+        }
+        check(prepared.packageContext.resources.getResourceEntryName(gameContentId) ==
+            "action_bar_activity_content"
+        ) {
+            "Minecraft AppCompat content ID did not resolve in Minecraft's own resource table: " +
+                "0x${Integer.toHexString(gameContentId)} -> $gameContentName"
+        }
+        check(resources.getResourceEntryName(gameContentId) == "action_bar_activity_content") {
+            "Minecraft AppCompat content ID did not resolve in the merged resource table: " +
+                "0x${Integer.toHexString(gameContentId)} -> $mergedGameContentName"
+        }
+        check(prepared.packageContext.resources.getResourceEntryName(gameSimpleLayoutId) ==
+            "abc_screen_simple"
+        ) {
+            "Minecraft AppCompat layout ID did not resolve in Minecraft's own resource table: " +
+                "0x${Integer.toHexString(gameSimpleLayoutId)} -> $gameLayoutName"
+        }
+        check(resources.getResourceEntryName(gameSimpleLayoutId) == "abc_screen_simple") {
+            "Minecraft AppCompat layout ID did not resolve in the merged resource table: " +
+                "0x${Integer.toHexString(gameSimpleLayoutId)} -> $mergedGameLayoutName"
         }
     }
 
