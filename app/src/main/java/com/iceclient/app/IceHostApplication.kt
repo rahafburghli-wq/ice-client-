@@ -217,22 +217,22 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         // The Minecraft Activity resolves AppCompat through Minecraft's class loader.
         // Ice's own generated R constants must be loaded separately from Ice's loader.
         val gameAppCompatIds = Class.forName(
-            "androidx.appcompat.R\\$id",
+            "androidx.appcompat.R\$id",
             false,
             gameAppCompatClass.classLoader
         )
         val gameAppCompatLayouts = Class.forName(
-            "androidx.appcompat.R\\$layout",
+            "androidx.appcompat.R\$layout",
             false,
             gameAppCompatClass.classLoader
         )
         val hostAppCompatIds = Class.forName(
-            "androidx.appcompat.R\\$id",
+            "androidx.appcompat.R\$id",
             false,
             hostClassLoader
         )
         val hostAppCompatLayouts = Class.forName(
-            "androidx.appcompat.R\\$layout",
+            "androidx.appcompat.R\$layout",
             false,
             hostClassLoader
         )
