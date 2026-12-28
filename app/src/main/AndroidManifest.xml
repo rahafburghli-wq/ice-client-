@@ -54,7 +54,7 @@
             android:theme="@style/IceMinecraftHostTheme">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="preloader" />
+                android:value="minecraftpe" />
         </activity>
     </application>
 </manifest>

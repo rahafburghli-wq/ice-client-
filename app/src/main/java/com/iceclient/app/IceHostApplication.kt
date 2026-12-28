@@ -168,7 +168,7 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             dataDir = hostInfo.dataDir
             deviceProtectedDataDir = hostInfo.deviceProtectedDataDir
             uid = hostInfo.uid
-            // GameActivity's android.app.lib_name resolves from Ice's nativeLibraryDir.
+            // Keep the installed Minecraft source APK and Ice-owned native runtime path visible.
             nativeLibraryDir = hostInfo.nativeLibraryDir
         }
 
