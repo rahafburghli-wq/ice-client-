@@ -326,6 +326,14 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             "AppCompat content ID was not linked into Ice's 0x80 resource package: " +
                 "0x${Integer.toHexString(contentId)}"
         }
+        check(((simpleLayoutId ushr 24) and 0xff) == 0x80) {
+            "AppCompat layout ID was not linked into Ice's 0x80 resource package: " +
+                "0x${Integer.toHexString(simpleLayoutId)}"
+        }
+        check(((hostThemeId ushr 24) and 0xff) == 0x80) {
+            "Ice's AppCompat host theme was not linked into package ID 0x80: " +
+                "0x${Integer.toHexString(hostThemeId)}"
+        }
         check(resources.getResourceEntryName(contentId) == "action_bar_activity_content") {
             "AppCompat content ID resolved to an unexpected resource: $contentName"
         }
