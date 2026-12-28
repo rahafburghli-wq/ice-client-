@@ -6,16 +6,12 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.res.Resources
-import android.content.res.loader.ResourcesLoader
-import android.content.res.loader.ResourcesProvider
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
-import android.os.ParcelFileDescriptor
 import android.util.Log
-import java.io.File
 
 /**
  * Application used by both Ice's launcher process and its dedicated :minecraft process.
@@ -29,8 +25,6 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         val gameApplicationInfo: ApplicationInfo,
         val gameActivityInfo: ActivityInfo,
         val mergedResources: Resources,
-        // Retain the loader so its ResourcesProviders stay alive for the game process.
-        val resourcesLoader: ResourcesLoader,
         val nativeLibraryPath: String,
         val versionName: String
     )
@@ -159,9 +153,8 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         val prepared = IceMinecraftRuntime.inspectInstalledGame(this, IceMinecraftRuntime.GAME_PACKAGE)
         recordHostStage("runtime.game_preflight_complete")
         val hostInfo = super.getApplicationInfo()
-        val hostResources = super.getResources()
-        val (mergedResources, resourcesLoader) = mergeGameResources(
-            hostResources = hostResources,
+        val mergedResources = IceResourceTableMerger.merge(
+            hostResources = super.getResources(),
             gameApplicationInfo = prepared.applicationInfo
         )
         verifyMergedResourceTable(mergedResources, prepared)
@@ -186,82 +179,11 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             gameApplicationInfo = gameInfo,
             gameActivityInfo = prepared.activityInfo,
             mergedResources = mergedResources,
-            resourcesLoader = resourcesLoader,
             nativeLibraryPath = prepared.nativeLibrary.absolutePath,
             versionName = prepared.versionName
         )
         Thread.currentThread().contextClassLoader = prepared.activityClassLoader
         recordHostStage("runtime.class_loader_ready")
-    }
-
-    /**
-     * Builds one public Resources table containing both packages:
-     * Ice/AppCompat is linked at package ID 0x80, while Minecraft keeps
-     * its normal package ID (usually 0x7f). This avoids numeric resource
-     * ID collisions while preserving Minecraft's own resources and assets.
-     */
-    private fun mergeGameResources(
-        hostResources: Resources,
-        gameApplicationInfo: ApplicationInfo
-    ): Pair<Resources, ResourcesLoader> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            throw IllegalStateException(
-                "Minecraft in-client hosting requires Android 11 or newer " +
-                    "for the public ResourcesLoader API."
-            )
-        }
-
-        val baseApk = gameApplicationInfo.sourceDir
-        if (baseApk.isNullOrBlank() || !File(baseApk).isFile) {
-            throw IllegalStateException("Android did not provide Minecraft's base APK path.")
-        }
-
-        val apkPaths = buildList {
-            add(baseApk)
-            gameApplicationInfo.splitSourceDirs
-                ?.filter { it.isNotBlank() }
-                ?.forEach { add(it) }
-        }.distinct()
-
-        val loader = ResourcesLoader()
-        var loadedBaseApk = false
-        apkPaths.forEachIndexed { index, apkPath ->
-            try {
-                val provider = ParcelFileDescriptor.open(
-                    File(apkPath),
-                    ParcelFileDescriptor.MODE_READ_ONLY
-                ).use { descriptor ->
-                    ResourcesProvider.loadFromApk(descriptor)
-                }
-                loader.addProvider(provider)
-                if (index == 0) loadedBaseApk = true
-                Log.i(TAG, "Added Minecraft resource provider: $apkPath")
-            } catch (error: Throwable) {
-                if (index == 0) {
-                    throw IllegalStateException(
-                        "Ice could not load Minecraft's base resource table: $apkPath",
-                        error
-                    )
-                }
-                // Some ABI/config splits contain no resources. The base APK remains required.
-                Log.w(TAG, "Skipping Minecraft split without a loadable resource table: $apkPath", error)
-            }
-        }
-
-        if (!loadedBaseApk) {
-            throw IllegalStateException("Minecraft's base APK resource table was not loaded.")
-        }
-
-        // This Activity is declared by Ice, so start with Ice Resources and add
-        // Minecraft's APK resource table. Both package IDs are then addressable
-        // through the same Resources instance used by AppCompat and GameActivity.
-        hostResources.addLoaders(loader)
-        Log.i(
-            TAG,
-            "Merged resource tables: Ice package ID=0x80, Minecraft package ID=0x7f expected; " +
-                "providers=${loader.providers.size}"
-        )
-        return hostResources to loader
     }
 
     /**
