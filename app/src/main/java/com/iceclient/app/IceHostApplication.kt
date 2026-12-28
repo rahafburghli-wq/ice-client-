@@ -253,19 +253,26 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             }
             recordHostStage("activity.context_bound")
 
-            val gameTheme = runtime.gameActivityInfo.theme.takeIf { it != 0 }
+            val gameThemeResource = runtime.gameActivityInfo.theme.takeIf { it != 0 }
                 ?: runtime.gameApplicationInfo.theme.takeIf { it != 0 }
                 ?: throw IllegalStateException(
                     "The installed Minecraft APK does not declare a theme for its game Activity."
                 )
-            // ContextThemeWrapper rebuilds its Theme from the newly attached base
-            // Context when setTheme is called. This keeps the theme's Resources,
-            // attribute IDs and AppCompat implementation in the same Minecraft APK.
-            activity.setTheme(gameTheme)
+
+            // Android applied Ice's manifest theme before this pre-create callback,
+            // so the Activity already has a cached Theme backed by Ice Resources.
+            // API 29+ exposes setTheme(Resources.Theme), which replaces that cached
+            // object using the actual Minecraft Resources. This host already rejects
+            // Android versions below API 29 during preflight.
+            val minecraftActivityTheme = runtime.gameContext.resources.newTheme().apply {
+                setTo(runtime.gameContext.theme)
+                applyStyle(gameThemeResource, true)
+            }
+            activity.setTheme(minecraftActivityTheme)
             recordHostStage("activity.minecraft_theme_applied")
             Log.i(
                 TAG,
-                "Applied Minecraft theme resource=$gameTheme classLoader=${runtime.classLoader} nativeLibrary=${runtime.nativeLibraryPath}"
+                "Applied Minecraft theme resource=$gameThemeResource classLoader=${runtime.classLoader} nativeLibrary=${runtime.nativeLibraryPath}"
             )
         } catch (error: Throwable) {
             Log.e(TAG, "Could not prepare Minecraft Activity context/theme", error)
