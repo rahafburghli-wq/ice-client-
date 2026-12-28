@@ -63,10 +63,10 @@ jobs:
           echo "===== aapt2 dump resources: AppCompat target entries ====="
           grep -n -C 3 -E "action_bar_activity_content|abc_screen_simple" "$RUNNER_TEMP/aapt2-resources.txt" || true
 
-          echo "===== Generated app R class ====="
+          echo "===== Generated application R classes ====="
           APP_R_JAR="$(find app/build/intermediates -type f -name 'R.jar' -print -quit)"
           if [ -n "$APP_R_JAR" ]; then
-            echo "App R.jar: $APP_R_JAR"
+            echo "Application R.jar: $APP_R_JAR"
             javap -classpath "$APP_R_JAR" -constants 'com.iceclient.app.R$id' || true
             javap -classpath "$APP_R_JAR" -constants 'com.iceclient.app.R$style' | grep -E 'IceMinecraftHostTheme|class|interface' || true
           else
@@ -74,24 +74,15 @@ jobs:
             find app/build/intermediates -type f -iname '*R*jar' -print || true
           fi
 
-          echo "===== AndroidX AppCompat AAR R class ====="
+          echo "===== AndroidX AppCompat dependency R class ====="
           APPCOMPAT_AAR="$(find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.appcompat/appcompat/1.8.0" -type f -name '*.aar' -print -quit)"
           if [ -n "$APPCOMPAT_AAR" ]; then
             echo "AppCompat AAR: $APPCOMPAT_AAR"
             unzip -p "$APPCOMPAT_AAR" classes.jar > "$RUNNER_TEMP/appcompat-classes.jar"
-            if jar tf "$RUNNER_TEMP/appcompat-classes.jar" | grep -q '^androidx/appcompat/R\$id.class
-      - name: Upload Ice Client APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: IceClient-InClient-Host-Experimental
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-; then
-              javap -classpath "$RUNNER_TEMP/appcompat-classes.jar" -constants 'androidx.appcompat.R$id'
+            if jar tf "$RUNNER_TEMP/appcompat-classes.jar" | grep -Fq 'androidx/appcompat/R'; then
+              javap -classpath "$RUNNER_TEMP/appcompat-classes.jar" -constants 'androidx.appcompat.R$id' || true
             else
-              echo "AppCompat AAR classes.jar does not contain androidx.appcompat.R$id"
-              find "$HOME/.gradle/caches" -type f -path '*/androidx.appcompat/R$id.class' -print | head -20 || true
+              echo "No AndroidX AppCompat R class inside this AAR classes.jar"
             fi
           else
             echo "AppCompat AAR not found in the Gradle dependency cache"
