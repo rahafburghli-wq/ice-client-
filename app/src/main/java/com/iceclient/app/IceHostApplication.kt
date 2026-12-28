@@ -3,6 +3,7 @@ package com.iceclient.app
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +22,7 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         val gameContext: Context,
         val classLoader: ClassLoader,
         val gameApplicationInfo: ApplicationInfo,
+        val gameActivityInfo: ActivityInfo,
         val nativeLibraryPath: String,
         val versionName: String
     )
@@ -167,6 +169,7 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             gameContext = prepared.packageContext,
             classLoader = prepared.activityClassLoader,
             gameApplicationInfo = gameInfo,
+            gameActivityInfo = prepared.activityInfo,
             nativeLibraryPath = prepared.nativeLibrary.absolutePath,
             versionName = prepared.versionName
         )
@@ -250,8 +253,8 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             }
             recordHostStage("activity.context_bound")
 
-            val gameTheme = runtime.activityInfo.theme.takeIf { it != 0 }
-                ?: runtime.applicationInfo.theme.takeIf { it != 0 }
+            val gameTheme = runtime.gameActivityInfo.theme.takeIf { it != 0 }
+                ?: runtime.gameApplicationInfo.theme.takeIf { it != 0 }
                 ?: throw IllegalStateException(
                     "The installed Minecraft APK does not declare a theme for its game Activity."
                 )
