@@ -5,12 +5,17 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.content.res.Resources
+import android.content.res.loader.ResourcesLoader
+import android.content.res.loader.ResourcesProvider
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.ParcelFileDescriptor
 import android.util.Log
+import java.io.File
 
 /**
  * Application used by both Ice's launcher process and its dedicated :minecraft process.
@@ -23,6 +28,9 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         val classLoader: ClassLoader,
         val gameApplicationInfo: ApplicationInfo,
         val gameActivityInfo: ActivityInfo,
+        val mergedResources: Resources,
+        // Retain the loader so its ResourcesProviders stay alive for the game process.
+        val resourcesLoader: ResourcesLoader,
         val nativeLibraryPath: String,
         val versionName: String
     )
@@ -151,6 +159,13 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         val prepared = IceMinecraftRuntime.inspectInstalledGame(this, IceMinecraftRuntime.GAME_PACKAGE)
         recordHostStage("runtime.game_preflight_complete")
         val hostInfo = super.getApplicationInfo()
+        val hostResources = super.getResources()
+        val (mergedResources, resourcesLoader) = mergeGameResources(
+            hostResources = hostResources,
+            gameApplicationInfo = prepared.applicationInfo
+        )
+        verifyMergedResourceTable(mergedResources, prepared)
+
         val gameInfo = ApplicationInfo(prepared.applicationInfo).apply {
             // The Activity belongs to Ice's process, so writable files are stored in
             // Ice's sandbox. We do not read or alter Minecraft's private app data.
@@ -170,11 +185,153 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             classLoader = prepared.activityClassLoader,
             gameApplicationInfo = gameInfo,
             gameActivityInfo = prepared.activityInfo,
+            mergedResources = mergedResources,
+            resourcesLoader = resourcesLoader,
             nativeLibraryPath = prepared.nativeLibrary.absolutePath,
             versionName = prepared.versionName
         )
         Thread.currentThread().contextClassLoader = prepared.activityClassLoader
         recordHostStage("runtime.class_loader_ready")
+    }
+
+    /**
+     * Builds one public Resources table containing both packages:
+     * Ice/AppCompat is linked at package ID 0x80, while Minecraft keeps
+     * its normal package ID (usually 0x7f). This avoids numeric resource
+     * ID collisions while preserving Minecraft's own resources and assets.
+     */
+    private fun mergeGameResources(
+        hostResources: Resources,
+        gameApplicationInfo: ApplicationInfo
+    ): Pair<Resources, ResourcesLoader> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            throw IllegalStateException(
+                "Minecraft in-client hosting requires Android 11 or newer " +
+                    "for the public ResourcesLoader API."
+            )
+        }
+
+        val baseApk = gameApplicationInfo.sourceDir
+        if (baseApk.isNullOrBlank() || !File(baseApk).isFile) {
+            throw IllegalStateException("Android did not provide Minecraft's base APK path.")
+        }
+
+        val apkPaths = buildList {
+            add(baseApk)
+            gameApplicationInfo.splitSourceDirs
+                ?.filter { it.isNotBlank() }
+                ?.forEach { add(it) }
+        }.distinct()
+
+        val loader = ResourcesLoader()
+        var loadedBaseApk = false
+        apkPaths.forEachIndexed { index, apkPath ->
+            try {
+                val provider = ParcelFileDescriptor.open(
+                    File(apkPath),
+                    ParcelFileDescriptor.MODE_READ_ONLY
+                ).use { descriptor ->
+                    ResourcesProvider.loadFromApk(descriptor)
+                }
+                loader.addProvider(provider)
+                if (index == 0) loadedBaseApk = true
+                Log.i(TAG, "Added Minecraft resource provider: $apkPath")
+            } catch (error: Throwable) {
+                if (index == 0) {
+                    throw IllegalStateException(
+                        "Ice could not load Minecraft's base resource table: $apkPath",
+                        error
+                    )
+                }
+                // Some ABI/config splits contain no resources. The base APK remains required.
+                Log.w(TAG, "Skipping Minecraft split without a loadable resource table: $apkPath", error)
+            }
+        }
+
+        if (!loadedBaseApk) {
+            throw IllegalStateException("Minecraft's base APK resource table was not loaded.")
+        }
+
+        // This Activity is declared by Ice, so start with Ice Resources and add
+        // Minecraft's APK resource table. Both package IDs are then addressable
+        // through the same Resources instance used by AppCompat and GameActivity.
+        hostResources.addLoaders(loader)
+        Log.i(
+            TAG,
+            "Merged resource tables: Ice package ID=0x80, Minecraft package ID=0x7f expected; " +
+                "providers=${loader.providers.size}"
+        )
+        return hostResources to loader
+    }
+
+    /**
+     * Fail early with useful diagnostics if AppCompat's generated IDs still
+     * resolve against Minecraft's table or if either class comes from an
+     * unexpected class loader.
+     */
+    private fun verifyMergedResourceTable(
+        resources: Resources,
+        prepared: IceMinecraftRuntime.PreparedGame
+    ) {
+        val activityClass = Class.forName(
+            IceMinecraftRuntime.MAIN_ACTIVITY_CLASS,
+            false,
+            prepared.activityClassLoader
+        )
+        val appCompatClass = Class.forName(
+            "androidx.appcompat.app.AppCompatDelegateImpl",
+            false,
+            prepared.activityClassLoader
+        )
+        val contentFrameClass = Class.forName(
+            "androidx.appcompat.widget.ContentFrameLayout",
+            false,
+            appCompatClass.classLoader
+        )
+        val appCompatIds = Class.forName(
+            "androidx.appcompat.R\$id",
+            false,
+            appCompatClass.classLoader
+        )
+        val appCompatLayouts = Class.forName(
+            "androidx.appcompat.R\$layout",
+            false,
+            appCompatClass.classLoader
+        )
+
+        val contentId = appCompatIds.getField("action_bar_activity_content").getInt(null)
+        val simpleLayoutId = appCompatLayouts.getField("abc_screen_simple").getInt(null)
+        val contentName = resources.getResourceName(contentId)
+        val layoutName = resources.getResourceName(simpleLayoutId)
+        val hostThemeId = R.style.IceMinecraftHostTheme
+        val hostThemeName = resources.getResourceName(hostThemeId)
+        val gameThemeId = prepared.activityInfo.theme.takeIf { it != 0 }
+            ?: prepared.applicationInfo.theme
+
+        Log.i(
+            TAG,
+            "ClassLoaders: MainActivity=${activityClass.classLoader}; " +
+                "AppCompatDelegateImpl=${appCompatClass.classLoader}; " +
+                "ContentFrameLayout=${contentFrameClass.classLoader}"
+        )
+        Log.i(
+            TAG,
+            "Resource IDs: AppCompat content=0x${Integer.toHexString(contentId)} " +
+                "($contentName); AppCompat layout=0x${Integer.toHexString(simpleLayoutId)} " +
+                "($layoutName); Ice theme=0x${Integer.toHexString(hostThemeId)} " +
+                "($hostThemeName); Minecraft theme=0x${Integer.toHexString(gameThemeId)}"
+        )
+
+        check((contentId ushr 24) and 0xff == 0x80) {
+            "AppCompat content ID was not linked into Ice's 0x80 resource package: " +
+                "0x${Integer.toHexString(contentId)}"
+        }
+        check(resources.getResourceEntryName(contentId) == "action_bar_activity_content") {
+            "AppCompat content ID resolved to an unexpected resource: $contentName"
+        }
+        check(resources.getResourceEntryName(simpleLayoutId) == "abc_screen_simple") {
+            "AppCompat simple layout ID resolved to an unexpected resource: $layoutName"
+        }
     }
 
     override fun getClassLoader(): ClassLoader {
@@ -183,12 +340,12 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
     }
 
     override fun getAssets(): android.content.res.AssetManager {
-        return if (isGameProcess) hostRuntime?.gameContext?.assets ?: super.getAssets()
+        return if (isGameProcess) hostRuntime?.mergedResources?.assets ?: super.getAssets()
         else super.getAssets()
     }
 
     override fun getResources(): android.content.res.Resources {
-        return if (isGameProcess) hostRuntime?.gameContext?.resources ?: super.getResources()
+        return if (isGameProcess) hostRuntime?.mergedResources ?: super.getResources()
         else super.getResources()
     }
 
@@ -243,36 +400,33 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
             // created against Minecraft's Resources, not Ice's separately compiled
             // AppCompat resources. Rebind the base Context first, then apply the exact
             // theme resource declared for Minecraft's own MainActivity.
+            val minecraftActivityTheme = runtime.mergedResources.newTheme().apply {
+                // Start with Ice's AppCompat parent theme from package ID 0x80,
+                // then layer Minecraft's own application and Activity styles (0x7f).
+                applyStyle(R.style.IceMinecraftHostTheme, true)
+                runtime.gameApplicationInfo.theme.takeIf { it != 0 }
+                    ?.let { applyStyle(it, true) }
+                runtime.gameActivityInfo.theme.takeIf { it != 0 }
+                    ?.let { applyStyle(it, true) }
+            }
             val activityContext = IceMinecraftActivityContext(
                 base = activity.baseContext,
                 hostApplication = this,
-                gameContext = runtime.gameContext
+                gameContext = runtime.gameContext,
+                mergedResources = runtime.mergedResources,
+                activityTheme = minecraftActivityTheme
             )
             if (!IceMinecraftNative.bindActivityContext(activity, activityContext)) {
                 throw IllegalStateException("Android did not allow Ice to attach the Minecraft resource context.")
             }
             recordHostStage("activity.context_bound")
 
-            val gameThemeResource = runtime.gameActivityInfo.theme.takeIf { it != 0 }
-                ?: runtime.gameApplicationInfo.theme.takeIf { it != 0 }
-                ?: throw IllegalStateException(
-                    "The installed Minecraft APK does not declare a theme for its game Activity."
-                )
-
-            // Android applied Ice's manifest theme before this pre-create callback,
-            // so the Activity already has a cached Theme backed by Ice Resources.
-            // API 29+ exposes setTheme(Resources.Theme), which replaces that cached
-            // object using the actual Minecraft Resources. This host already rejects
-            // Android versions below API 29 during preflight.
-            val minecraftActivityTheme = runtime.gameContext.resources.newTheme().apply {
-                setTo(runtime.gameContext.theme)
-                applyStyle(gameThemeResource, true)
-            }
             activity.setTheme(minecraftActivityTheme)
             recordHostStage("activity.minecraft_theme_applied")
             Log.i(
                 TAG,
-                "Applied Minecraft theme resource=$gameThemeResource classLoader=${runtime.classLoader} nativeLibrary=${runtime.nativeLibraryPath}"
+                "Applied merged AppCompat/Minecraft theme; classLoader=${runtime.classLoader} " +
+                    "nativeLibrary=${runtime.nativeLibraryPath}"
             )
         } catch (error: Throwable) {
             Log.e(TAG, "Could not prepare Minecraft Activity context/theme", error)
