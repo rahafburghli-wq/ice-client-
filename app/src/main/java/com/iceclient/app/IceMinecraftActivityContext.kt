@@ -42,6 +42,12 @@ internal class IceMinecraftActivityContext(
     override fun getClassLoader(): ClassLoader = gameContext.classLoader
     override fun getAssets(): AssetManager = gameContext.assets
     override fun getResources(): Resources = gameContext.resources
+
+    // ContextThemeWrapper creates its Activity Theme from the base Context's
+    // Theme. Return the theme created by Minecraft's own package Context so the
+    // Activity Theme is initialized with the same Resources/AssetManager.
+    override fun getTheme(): Resources.Theme = gameContext.theme
+
     override fun getPackageCodePath(): String = gameContext.packageCodePath
     override fun getPackageResourcePath(): String = gameContext.packageResourcePath
     // GameActivity resolves the Activity component from the Ice manifest before
