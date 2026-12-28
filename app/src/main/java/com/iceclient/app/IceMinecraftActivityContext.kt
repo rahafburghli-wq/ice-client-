@@ -30,6 +30,12 @@ internal class IceMinecraftActivityContext(
     private val gameCache: File by lazy {
         File(hostApplication.cacheDir, "minecraft-host/cache").apply { mkdirs() }
     }
+    private val gameData: File by lazy {
+        File(hostApplication.filesDir, "minecraft-host/data").apply { mkdirs() }
+    }
+    private val gameExternalFiles: File by lazy {
+        File(hostApplication.getExternalFilesDir(null) ?: gameFiles, "minecraft-host").apply { mkdirs() }
+    }
     private val gameDatabases: File by lazy {
         File(hostApplication.filesDir, "minecraft-host/databases").apply { mkdirs() }
     }
@@ -59,8 +65,11 @@ internal class IceMinecraftActivityContext(
     override fun getCacheDir(): File = gameCache
     override fun getCodeCacheDir(): File = hostApplication.codeCacheDir
     override fun getNoBackupFilesDir(): File = hostApplication.noBackupFilesDir
-    override fun getDataDir(): File = hostApplication.dataDir
-    override fun getExternalFilesDir(type: String?): File? = hostApplication.getExternalFilesDir(type)
+    override fun getDataDir(): File = gameData
+    override fun getExternalFilesDir(type: String?): File {
+        if (type.isNullOrBlank()) return gameExternalFiles
+        return File(gameExternalFiles, type).apply { mkdirs() }
+    }
     override fun getExternalCacheDir(): File? = hostApplication.externalCacheDir
     override fun getObbDir(): File? = hostApplication.obbDir
 
