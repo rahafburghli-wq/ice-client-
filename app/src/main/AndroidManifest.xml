@@ -13,6 +13,7 @@
         <package android:name="com.mojang.minecraftpe" />
         <package android:name="com.mojang.minecraftpreview" />
     </queries>
+    <uses-permission android:name="com.android.vending.CHECK_LICENSE" tools:node="remove" />
     <application
         android:name=".IceHostApplication"
         android:allowBackup="true"

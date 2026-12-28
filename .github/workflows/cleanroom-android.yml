@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout Ice source
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -107,6 +109,10 @@ jobs:
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_core.so"
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libice_core.so"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F "com.mojang.minecraftpe.MainActivity"
+          if "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" | grep -F "com.android.vending.CHECK_LICENSE"; then
+            echo "Unexpected Google Play license verification permission in APK"
+            exit 1
+          fi
 
       - name: Upload Ice Client APK
         uses: actions/upload-artifact@v4

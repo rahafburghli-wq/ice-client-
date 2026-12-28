@@ -1,16 +1,14 @@
 # Third-party notices
 
-## MinecraftAuth
+## LeviLauncher Android source module
 
-Ice uses the MinecraftAuth 5.0.2 library for Microsoft device-code authentication and the Bedrock/Xbox session exchange.
+Ice Client references the `minecraft` Android library module from
+[LiteLDev/LeviLauncher-Android](https://github.com/LiteLDev/LeviLauncher-Android),
+pinned at commit `b2be0e4bf9c44631a24d595f4c900ffed12e637c`. The upstream repository includes an
+Apache License 2.0 license file; its license and source remain available in
+`vendor/LeviLauncher-Android`.
 
-Project: https://github.com/RaphiMC/MinecraftAuth
-License: LGPL-3.0-or-later. The corresponding license text is retained at licenses/MinecraftAuth-LGPL-3.0.txt.
-
-## Gson and Lenni0451 Commons
-
-Ice uses Gson and Lenni0451 Commons as authentication-library dependencies. Their upstream license and notice files are distributed with their respective Maven artifacts.
-
-## Minecraft
-
-Ice does not bundle a Minecraft APK, game assets, account tokens, or proprietary Minecraft native libraries. Minecraft is a Mojang/Microsoft product; Ice is not affiliated with or endorsed by Mojang or Microsoft.
+Ice Client does not import LeviLauncher's launcher account checks or its
+Play Store verification path. Ice's merged manifest removes
+`com.android.vending.CHECK_LICENSE`. Minecraft's own licensing and account
+behavior is otherwise left untouched.
