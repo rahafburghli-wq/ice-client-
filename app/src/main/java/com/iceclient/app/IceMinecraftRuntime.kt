@@ -31,8 +31,11 @@ object IceMinecraftRuntime {
 
     @JvmStatic
     fun inspectInstalledGame(context: Context, packageName: String): PreparedGame {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            throw IllegalStateException("In-client Minecraft hosting requires Android 10 or newer.")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            throw IllegalStateException(
+                "In-client Minecraft hosting currently requires Android 11 or newer " +
+                    "for public resource-table merging."
+            )
         }
         if (packageName != GAME_PACKAGE) {
             throw IllegalArgumentException(
