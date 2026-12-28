@@ -141,7 +141,7 @@ jobs:
               echo "Unexpected stub store/license-response implementation bundled in Ice APK"
               exit 1
             fi
-          done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex
+          done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex$')
       - name: Upload Ice Client APK
         uses: actions/upload-artifact@v4
         with:
