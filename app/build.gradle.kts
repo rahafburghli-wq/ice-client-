@@ -8,6 +8,12 @@ android {
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
+    androidResources {
+        // Keep Ice/AppCompat resource IDs distinct from Minecraft (normally 0x7f).
+        // minSdk 28 is Android 9+, which supports app package IDs above 0x7f.
+        additionalParameters += listOf("--package-id", "0x80")
+    }
+
     defaultConfig {
         applicationId = "com.iceclient.app"
         minSdk = 28
