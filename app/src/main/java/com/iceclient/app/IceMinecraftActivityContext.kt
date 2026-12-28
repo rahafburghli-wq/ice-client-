@@ -20,7 +20,9 @@ import java.io.FileOutputStream
 internal class IceMinecraftActivityContext(
     base: Context,
     private val hostApplication: Context,
-    private val gameContext: Context
+    private val gameContext: Context,
+    private val mergedResources: Resources,
+    private val activityTheme: Resources.Theme
 ) : ContextWrapper(base) {
     private val gameFiles: File by lazy {
         File(hostApplication.filesDir, "minecraft-host/files").apply { mkdirs() }
@@ -40,13 +42,11 @@ internal class IceMinecraftActivityContext(
     override fun getApplicationInfo(): ApplicationInfo = hostApplication.applicationInfo
     override fun getContentResolver(): ContentResolver = gameContext.contentResolver
     override fun getClassLoader(): ClassLoader = gameContext.classLoader
-    override fun getAssets(): AssetManager = gameContext.assets
-    override fun getResources(): Resources = gameContext.resources
-
-    // ContextThemeWrapper creates its Activity Theme from the base Context's
-    // Theme. Return the theme created by Minecraft's own package Context so the
-    // Activity Theme is initialized with the same Resources/AssetManager.
-    override fun getTheme(): Resources.Theme = gameContext.theme
+    // The merged table contains Ice/AppCompat resources (0x80) and Minecraft
+    // resources (0x7f), without numeric ID collisions.
+    override fun getAssets(): AssetManager = mergedResources.assets
+    override fun getResources(): Resources = mergedResources
+    override fun getTheme(): Resources.Theme = activityTheme
 
     override fun getPackageCodePath(): String = gameContext.packageCodePath
     override fun getPackageResourcePath(): String = gameContext.packageResourcePath
