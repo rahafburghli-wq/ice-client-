@@ -30,7 +30,7 @@ internal object IceMinecraftGameRuntime {
         val versionName: String
     )
 
-    fun prepare(context: Context, intent: android.content.Intent): Prepared {
+    fun prepare(context: Context, intent: android.content.Intent?): Prepared {
         IceHostApplication.recordHostStage("runtime.inspect_installed_game")
         val applicationInfo = try {
             context.packageManager.getApplicationInfo(IceMinecraftRuntime.GAME_PACKAGE, 0)
@@ -40,7 +40,7 @@ internal object IceMinecraftGameRuntime {
         @Suppress("DEPRECATION")
         val packageInfo = context.packageManager.getPackageInfo(IceMinecraftRuntime.GAME_PACKAGE, 0)
         val versionName = packageInfo.versionName?.takeIf { it.isNotBlank() }
-            ?: intent.getStringExtra("MINECRAFT_VERSION")
+            ?: intent?.getStringExtra("MINECRAFT_VERSION")
             ?: "Unknown"
 
         val assetManager = createAssetManager(applicationInfo)
@@ -189,6 +189,7 @@ internal object IceMinecraftGameRuntime {
         if (useNativeLibraryBundle) {
             NativeBridgeHelper.bootstrapGxCore()
         }
+        org.levimc.launcher.preloader.PreloaderInput.prepareRuntime()
         IceHostApplication.recordHostStage("runtime.native_libraries_loaded")
     }
 

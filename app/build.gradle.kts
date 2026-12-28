@@ -29,8 +29,8 @@ android {
         applicationId = "com.iceclient.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.9.18-levi-bridge"
+        versionCode = 32
+        versionName = "0.9.20-levi-native"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
 
         ndk {
@@ -75,10 +75,6 @@ kotlin {
 }
 
 dependencies {
-    // LeviLauncher-compatible Java GameActivity bridge; no Play Store verification code is imported.
-    implementation(project(":minecraft"))
-    // Ice subclasses the bridge MainActivity, so expose its GameActivity superclass at compile time.
-    implementation("androidx.games:games-activity:4.4.2")
     // GameActivity extends AppCompatActivity; Ice owns the Activity theme resources.
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("net.raphimc:MinecraftAuth:5.0.2")
