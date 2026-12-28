@@ -38,6 +38,11 @@ android {
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
+    buildFeatures {
+        // The Discord AAR exposes its native package through Android Prefab.
+        prefab = true
+    }
+
     androidResources {
         // Keep Ice/AppCompat resource IDs distinct from Minecraft (normally 0x7f).
         // minSdk 28 is Android 9+, which supports app package IDs above 0x7f.
