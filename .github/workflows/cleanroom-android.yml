@@ -51,32 +51,10 @@ jobs:
           cp "$LEVI/app/src/main/jniLibs/arm64-v8a/libPlayFabMultiplayer.so" app/src/main/jniLibs/arm64-v8a/
           test "$(git hash-object app/src/main/jniLibs/arm64-v8a/libgxcore.so)" = "7f838c2c63785862074f6700288322ae76e1806a"
           test "$(git hash-object app/src/main/jniLibs/arm64-v8a/libPlayFabMultiplayer.so)" = "7e203f47ce7726803b6fdfb9e49ab9ce34ee4402"
+          python3 tools/prepare_gxcore_no_discord.py prepare \
+            --gxcore app/src/main/jniLibs/arm64-v8a/libgxcore.so \
+            --assembly-output app/src/main/cpp/ice_social_stub.S
           echo "Prepared pinned Levi native preloader and runtime libraries; no Levi Java StoreFactory module is included."
-
-      - name: Download matching Discord Social SDK 1.10.19337
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.DISCORD_SDK_TOKEN }}
-          DISCORD_SDK_REPOSITORY: ${{ vars.DISCORD_SDK_REPOSITORY }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" || -z "${DISCORD_SDK_REPOSITORY:-}" ]]; then
-            echo "::error::Configure Actions secret DISCORD_SDK_TOKEN and variable DISCORD_SDK_REPOSITORY for the private Discord SDK release."
-            exit 1
-          fi
-
-          mkdir -p app/libs
-          gh release download "discord-sdk-1.10.19337" \
-            --repo "$DISCORD_SDK_REPOSITORY" \
-            --pattern "discord_partner_sdk.aar" \
-            --dir app/libs \
-            --clobber
-
-          printf '%s  %s\n' \
-            "b1b2491f1e1848c79fd6f1986d5aa1e0c8019e88a6e62c7be06b89e8e4870933" \
-            "app/libs/discord_partner_sdk.aar" | sha256sum --check
-          unzip -Z1 app/libs/discord_partner_sdk.aar | grep -Fx "jni/arm64-v8a/libdiscord_partner_sdk.so"
-          echo "Verified pinned Discord Social SDK AAR 1.10.19337."
 
       - name: Set up Gradle 8.14.3
         uses: gradle/gradle-build-action@v3
@@ -135,19 +113,19 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.iceclient.app'"
           unzip -t "$APK"
 
-          # libgxcore.so contains an appended ZIP (including libmaesdk.so) after
-          # the ELF image. Verify that AGP did not strip/truncate those bytes.
-          GXCORE_SHA="$(unzip -p "$APK" lib/arm64-v8a/libgxcore.so | git hash-object --stdin)"
-          GXCORE_SIZE="$(unzip -p "$APK" lib/arm64-v8a/libgxcore.so | wc -c | tr -d ' ')"
-          test "$GXCORE_SHA" = "7f838c2c63785862074f6700288322ae76e1806a"
-          test "$GXCORE_SIZE" = "11003116"
+          # Confirm the packaged gxcore no longer loads a Discord SDK library.
+          # The Ice-owned no-op shim only satisfies the optional imported ABI names.
+          mkdir -p "$RUNNER_TEMP/ice-native-deps"
+          unzip -p "$APK" lib/arm64-v8a/libgxcore.so > "$RUNNER_TEMP/ice-native-deps/libgxcore.so"
+          unzip -p "$APK" lib/arm64-v8a/libice_social_stub.so > "$RUNNER_TEMP/ice-native-deps/libice_social_stub.so"
+          python3 tools/prepare_gxcore_no_discord.py verify \
+            --gxcore "$RUNNER_TEMP/ice-native-deps/libgxcore.so" \
+            --stub "$RUNNER_TEMP/ice-native-deps/libice_social_stub.so"
 
-          # This hash identifies the exact ARM64 SDK binary from Levi's successful
-          # build of the same pinned gxcore runtime (Discord Social SDK 1.10.19337).
-          DISCORD_SDK_SHA="$(unzip -p "$APK" lib/arm64-v8a/libdiscord_partner_sdk.so | sha256sum | awk '{print $1}')"
-          DISCORD_SDK_SIZE="$(unzip -p "$APK" lib/arm64-v8a/libdiscord_partner_sdk.so | wc -c | tr -d ' ')"
-          test "$DISCORD_SDK_SHA" = "3ea9205cbab2074209ca7658187b50b748226657c7b5ba8266e435a1dfee7095"
-          test "$DISCORD_SDK_SIZE" = "8645792"
+          if unzip -Z1 "$APK" | grep -F "lib/arm64-v8a/libdiscord_partner_sdk.so"; then
+            echo "Unexpected Discord SDK binary in the APK"
+            exit 1
+          fi
 
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_core.so"
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libice_core.so"
@@ -156,19 +134,19 @@ jobs:
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libpreloader.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libgxcore.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libPlayFabMultiplayer.so"
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libdiscord_partner_sdk.so"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_social_stub.so"
 
           # Inspect both ELFs and verify every non-platform DT_NEEDED dependency
           # is present in the APK's ARM64 native-library directory.
           mkdir -p "$RUNNER_TEMP/ice-native-deps"
-          for library in libgxcore.so libdiscord_partner_sdk.so; do
+          for library in libgxcore.so libice_social_stub.so; do
             unzip -p "$APK" "lib/arm64-v8a/$library" > "$RUNNER_TEMP/ice-native-deps/$library"
             readelf -h "$RUNNER_TEMP/ice-native-deps/$library" | grep -F "AArch64"
             echo "===== $library DT_NEEDED ====="
             readelf -d "$RUNNER_TEMP/ice-native-deps/$library" | grep "(NEEDED)" || true
             while IFS= read -r dependency; do
               case "$dependency" in
-                libc.so|libm.so|libdl.so|liblog.so|libandroid.so|libOpenSLES.so)
+                libc.so|libm.so|libdl.so|liblog.so|libandroid.so|libOpenSLES.so|libice_social_stub.so)
                   ;;
                 *)
                   unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/$dependency" >/dev/null || {
