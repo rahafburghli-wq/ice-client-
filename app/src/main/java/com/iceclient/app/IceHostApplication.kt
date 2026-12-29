@@ -2,6 +2,15 @@ package com.iceclient.app
 
 import android.app.Activity
 import android.app.Application
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
@@ -12,6 +21,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.util.Log
+import dev.clawz.android.ClawzRuntime
+import java.util.WeakHashMap
 
 /**
  * Application used by both Ice's launcher process and its dedicated :minecraft process.
@@ -87,6 +98,22 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
     private val isGameProcess: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
             Application.getProcessName().endsWith(":minecraft")
+
+    @Volatile
+    private var clawzInitialized = false
+
+    @Volatile
+    private var clawzGameHookAttached = false
+
+    private var clawzAttachWarningLogged = false
+
+    private data class ClawzControls(
+        val container: FrameLayout,
+        val touchLayer: View,
+        val toggleButton: TextView
+    )
+
+    private val clawzControls = WeakHashMap<Activity, ClawzControls>()
 
     override fun onCreate() {
         super.onCreate()
@@ -189,6 +216,25 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
         )
         Thread.currentThread().contextClassLoader = prepared.activityClassLoader
         recordHostStage("runtime.class_loader_ready")
+
+        // Load Clawz inside the same :minecraft process as the installed Bedrock engine.
+        // The native hook is pinned to the user's 70v2 ELF build ID and refuses mismatches.
+        try {
+            recordHostStage("runtime.clawz_initializing")
+            clawzInitialized = ClawzRuntime.initialize(this)
+            if (clawzInitialized) {
+                ClawzRuntime.setInGame(true)
+                recordHostStage("runtime.clawz_initialized")
+                tryAttachClawzToGame("application_onCreate")
+            } else {
+                Log.w(TAG, "Clawz Android runtime returned false during initialization.")
+                recordHostStage("runtime.clawz_initialization_failed")
+            }
+        } catch (error: Throwable) {
+            clawzInitialized = false
+            Log.e(TAG, "Clawz could not initialize; vanilla Bedrock host will continue.", error)
+            recordHostStage("runtime.clawz_initialization_failed")
+        }
     }
 
     /**
@@ -437,6 +483,12 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
 
     override fun onActivityDestroyed(activity: Activity) {
         if (activity.javaClass.name == IceMinecraftRuntime.MAIN_ACTIVITY_CLASS && activity.isFinishing) {
+            try {
+                if (clawzInitialized) ClawzRuntime.shutdown()
+            } catch (error: Throwable) {
+                Log.w(TAG, "Could not shut down Clawz cleanly before the game process exits.", error)
+            }
+            clawzGameHookAttached = false
             // This process contains the game engine. Restart it cleanly on the next Play.
             Handler(Looper.getMainLooper()).postDelayed(
                 { Process.killProcess(Process.myPid()) },
@@ -459,19 +511,130 @@ class IceHostApplication : Application(), Application.ActivityLifecycleCallbacks
     override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
         if (activity.javaClass.name == IceMinecraftRuntime.MAIN_ACTIVITY_CLASS) {
             org.levimc.launcher.preloader.PreloaderInput.setActivity(activity)
+            if (clawzInitialized) {
+                ClawzRuntime.setInGame(true)
+                tryAttachClawzToGame("activity_post_created")
+                installClawzControls(activity)
+            }
         }
     }
 
     override fun onActivityPreDestroyed(activity: Activity) {
         if (activity.javaClass.name == IceMinecraftRuntime.MAIN_ACTIVITY_CLASS) {
+            val controls = clawzControls.remove(activity)
+            controls?.let { (activity.window.decorView as? ViewGroup)?.removeView(it.container) }
+            if (clawzInitialized) {
+                try {
+                    ClawzRuntime.setInGame(false)
+                } catch (error: Throwable) {
+                    Log.w(TAG, "Could not reset Clawz game state during Activity teardown.", error)
+                }
+            }
             org.levimc.launcher.preloader.PreloaderInput.clearActivity()
         }
     }
-    override fun onActivityPostStarted(activity: Activity) = Unit
-    override fun onActivityPostResumed(activity: Activity) = Unit
+    override fun onActivityPostStarted(activity: Activity) {
+        if (activity.javaClass.name == IceMinecraftRuntime.MAIN_ACTIVITY_CLASS) {
+            tryAttachClawzToGame("activity_post_started")
+        }
+    }
+    override fun onActivityPostResumed(activity: Activity) {
+        if (activity.javaClass.name == IceMinecraftRuntime.MAIN_ACTIVITY_CLASS) {
+            tryAttachClawzToGame("activity_post_resumed")
+        }
+    }
     override fun onActivityPostPaused(activity: Activity) = Unit
     override fun onActivityPostStopped(activity: Activity) = Unit
     override fun onActivityPostSaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+    private fun tryAttachClawzToGame(stage: String) {
+        if (!clawzInitialized || clawzGameHookAttached) return
+        try {
+            if (ClawzRuntime.attachToGame()) {
+                clawzGameHookAttached = true
+                clawzAttachWarningLogged = false
+                recordHostStage("clawz.egl_hook_attached")
+                Log.i(TAG, "Clawz EGL hook attached to the matching Bedrock build at $stage.")
+                for ((activity, controls) in clawzControls) {
+                    controls.toggleButton.isEnabled = true
+                    controls.toggleButton.alpha = 1.0f
+                }
+            } else if (!clawzAttachWarningLogged) {
+                clawzAttachWarningLogged = true
+                recordHostStage("clawz.waiting_for_matching_bedrock_library")
+                Log.i(TAG, "Clawz is waiting for the matching libminecraftpe.so to load; retry stage=$stage.")
+            }
+        } catch (error: Throwable) {
+            Log.e(TAG, "Clawz attachment attempt failed at $stage; Bedrock will continue without the hook.", error)
+            recordHostStage("clawz.egl_hook_attach_failed")
+        }
+    }
+
+    private fun installClawzControls(activity: Activity) {
+        if (clawzControls.containsKey(activity)) return
+        val decor = activity.window.decorView as? ViewGroup ?: return
+        val density = activity.resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density + 0.5f).toInt()
+
+        val container = FrameLayout(activity)
+        val touchLayer = object : View(activity) {
+            init {
+                isClickable = true
+                setBackgroundColor(Color.TRANSPARENT)
+                visibility = View.GONE
+            }
+
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                if (!clawzGameHookAttached || !ClawzRuntime.isMenuOpen()) return false
+                ClawzRuntime.onTouchEvent(event)
+                return true
+            }
+        }
+        container.addView(
+            touchLayer,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        val toggleButton = TextView(activity).apply {
+            text = "C"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = "Toggle Clawz Client menu"
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(26, 48, 76))
+                setStroke(dp(2), Color.rgb(105, 190, 255))
+            }
+            elevation = dp(8).toFloat()
+            isEnabled = clawzGameHookAttached
+            alpha = if (isEnabled) 1.0f else 0.45f
+            setOnClickListener {
+                if (!clawzGameHookAttached) return@setOnClickListener
+                ClawzRuntime.toggleMenu()
+                val open = ClawzRuntime.isMenuOpen()
+                touchLayer.visibility = if (open) View.VISIBLE else View.GONE
+                text = if (open) "×" else "C"
+            }
+        }
+        val buttonParams = FrameLayout.LayoutParams(dp(46), dp(46), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(12)
+            marginEnd = dp(12)
+        }
+        container.addView(toggleButton, buttonParams)
+        decor.addView(
+            container,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        clawzControls[activity] = ClawzControls(container, touchLayer, toggleButton)
+    }
 }
 
 private object PackageManagerFlags {
