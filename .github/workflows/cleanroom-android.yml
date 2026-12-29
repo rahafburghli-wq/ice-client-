@@ -5,7 +5,6 @@ on:
     branches:
       - ice-kotlin-cpp
       - ice-inclient-host
-      - clawz-70v2-inprocess
   workflow_dispatch:
 
 permissions:
@@ -22,32 +21,6 @@ jobs:
         with:
           submodules: true
 
-      - name: Checkout Clawz Android source-port branch
-        uses: actions/checkout@v4
-        with:
-          repository: rahafburghli-wq/Clawz-client-android-
-          ref: android-source-port
-          path: clawz-port
-
-      - name: Restore Clawz Android project archive
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/clawz-port"
-          cat clawz-port/.clawz-bundle/*.part > "$RUNNER_TEMP/clawz-port.tar.xz"
-          xz -t "$RUNNER_TEMP/clawz-port.tar.xz"
-          tar -xJf "$RUNNER_TEMP/clawz-port.tar.xz" -C "$RUNNER_TEMP/clawz-port"
-          cp -a "$RUNNER_TEMP/clawz-port/." clawz-port/
-
-      - name: Checkout exact Clawz Client 2.2.2 source and pinned submodules
-        uses: actions/checkout@v4
-        with:
-          repository: Kaenzy/Clawz-Client
-          ref: 935434535622eccb10bfe34491210b1083fad7eb
-          path: clawz-port/upstream/clawz
-          submodules: recursive
-          fetch-depth: 1
-
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
@@ -60,7 +33,7 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "ndk;27.2.12479018" "cmake;3.22.1"
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Prepare pinned Levi native runtime
         shell: bash
@@ -87,21 +60,6 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.14.3"
-
-      - name: Prepare and build the Clawz 2.2.2 Android ARM64 module
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd clawz-port
-          python3 scripts/apply_compile_fixes.py
-          python3 scripts/apply_bedrock_hook.py
-          python3 scripts/prepare_upstream.py
-          cd ..
-          gradle --no-daemon -p clawz-port :clawz-android:assembleRelease
-          mkdir -p app/libs
-          cp clawz-port/clawz-android/build/outputs/aar/clawz-android-release.aar app/libs/clawz-android-release.aar
-          unzip -l app/libs/clawz-android-release.aar | grep -F "jni/arm64-v8a/libclawz_android.so"
-          unzip -l app/libs/clawz-android-release.aar | grep -F "dev/clawz/android/ClawzRuntime.class"
 
       - name: Clean unit tests and build APK without build cache
         shell: bash
@@ -170,10 +128,6 @@ jobs:
           fi
 
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_core.so"
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libclawz_android.so"
-          while IFS= read -r dex; do
-            unzip -p "$APK" "$dex" | strings | grep -F "dev/clawz/android/ClawzRuntime" && break
-          done < <(unzip -Z1 "$APK" | grep -E "^classes([0-9]+)?[.]dex$")
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libice_core.so"
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -F "com.mojang.minecraftpe.MainActivity"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libpreloader.so"
@@ -224,46 +178,3 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-)
-          unzip -l "$APK" | grep -F "lib/armeabi-v7a/libice_core.so"
-          "$AAPT" dump xmltree "$APK" AndroidManifest.xml | grep -F "com.mojang.minecraftpe.MainActivity"
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libpreloader.so"
-          unzip -l "$APK" | grep -F "lib/armeabi-v7a/libpreloader.so"
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libgxcore.so"
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libPlayFabMultiplayer.so"
-          unzip -l "$APK" | grep -F "lib/arm64-v8a/libice_core.so"
-
-          # Inspect both ELFs and verify every non-platform DT_NEEDED dependency
-          # is present in the APK's ARM64 native-library directory.
-          mkdir -p "$RUNNER_TEMP/ice-native-deps"
-          for library in libgxcore.so libice_core.so; do
-            unzip -p "$APK" "lib/arm64-v8a/$library" > "$RUNNER_TEMP/ice-native-deps/$library"
-            readelf -h "$RUNNER_TEMP/ice-native-deps/$library" | grep -F "AArch64"
-            echo "===== $library DT_NEEDED ====="
-            readelf -d "$RUNNER_TEMP/ice-native-deps/$library" | grep "(NEEDED)" || true
-            while IFS= read -r dependency; do
-              case "$dependency" in
-                libc.so|libm.so|libdl.so|liblog.so|libandroid.so|libOpenSLES.so|libice_core.so)
-                  ;;
-                *)
-                  unzip -Z1 "$APK" | grep -Fx "lib/arm64-v8a/$dependency" >/dev/null || {
-                    echo "Missing non-platform dependency for $library: $dependency"
-                    exit 1
-                  }
-                  ;;
-              esac
-            done < <(readelf -d "$RUNNER_TEMP/ice-native-deps/$library" | sed -n 's/.*Shared library: \[\([^]]*\)\].*/\1/p')
-          done
-
-          if "$AAPT" dump permissions "$APK" | grep -F "com.android.vending.CHECK_LICENSE"; then
-            echo "Unexpected Google Play license verification permission in APK"
-            exit 1
-          fi
-
-          echo "Checking packaged DEX for a bundled Levi StubStore/fake license-response implementation"
-          while IFS= read -r dex; do
-            if unzip -p "$APK" "$dex" | strings | grep -E "com/mojang/minecraftpe/store/StubStore|hasVerifiedLicense|receivedLicenseResponse"; then
-              echo "Unexpected stub store/license-response implementation bundled in Ice APK"
-              exit 1
-            fi
-          done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex$')
