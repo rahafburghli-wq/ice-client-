@@ -20,11 +20,11 @@ jobs:
         with:
           submodules: true
 
-      - name: Checkout Clawz Android source-port branch
+      - name: Checkout Clawz Android source-port commit c59fcd1
         uses: actions/checkout@v4
         with:
           repository: rahafburghli-wq/Clawz-client-android-
-          ref: android-source-port
+          ref: c59fcd1ccf4ded07188bbe0d804e1c6f754ab2e7
           path: clawz-port
 
       - name: Restore Clawz Android project archive
