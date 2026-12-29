@@ -76,6 +76,9 @@ kotlin {
 }
 
 dependencies {
+    // Clawz Client 2.2.2 Android ARM64 source port, built from the pinned upstream source in CI.
+    implementation(files("libs/clawz-android-release.aar"))
+
     // GameActivity extends AppCompatActivity; Ice owns the Activity theme resources.
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("net.raphimc:MinecraftAuth:5.0.2")
